@@ -1,0 +1,2200 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Chalúpka nad garážou · 3D prehliadka</title>
+<style>
+:root{font:15px "Segoe UI",system-ui,sans-serif;color:#26332d;background:#dfe6df;--ink:#26332d;--muted:#5b675f;--line:#d9ded6;--paper:#fcfaf4;--accent:#294f40}
+*{box-sizing:border-box}body{margin:0;height:100dvh;min-height:420px;display:flex;flex-direction:column;overflow:hidden}header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px clamp(15px,3.5vw,54px);background:var(--paper);border-bottom:1px solid var(--line);z-index:2}
+h1,h2,p{margin:0}h1{font:600 clamp(20px,3.5vw,31px) Georgia,serif;letter-spacing:-.045em}.subtitle{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px;letter-spacing:.105em;text-transform:uppercase}
+button{font:inherit;color:inherit;border:1px solid transparent;background:transparent;cursor:pointer}button:focus-visible{outline:2px solid #62836e;outline-offset:2px}button:hover{background:#e9eee7}button[aria-pressed=true],.spots button[aria-current=true]{color:#fff;background:var(--accent)}
+.modes{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:#f2f3ec;flex-shrink:0}.modes button{border-radius:6px;padding:8px 13px;font-weight:650;font-size:13px;white-space:nowrap}
+main{flex:1;min-height:0;position:relative;overflow:hidden}#view{display:block;width:100%;height:100%;touch-action:none;outline:none}#view:focus-visible{outline:2px solid #688176;outline-offset:-2px}
+.panel{background:rgba(252,250,244,.96);box-shadow:0 5px 20px #273e2f18;border:1px solid #faf9f2;border-radius:13px}.rooms{position:absolute;top:19px;left:clamp(12px,2.25vw,32px);width:220px;padding:14px 10px 10px}.rooms h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#596760;margin:0 7px 9px}
+.spots{display:grid;gap:3px}.spots button{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:9px 8px;border-radius:7px;font-size:12px;font-weight:700;gap:5px}.spots button span:last-child{white-space:nowrap;font-weight:500;color:#57675f;font-size:11px}.spots button[aria-current=true] span:last-child{color:#dceae1}
+.tools{position:absolute;top:19px;right:clamp(12px,2.25vw,32px);display:grid;gap:7px}.tools button{display:block;padding:8px 11px;font-weight:650;font-size:12px}.tools button:hover{background:#e6ece4}
+.sun-control{display:grid;gap:5px;padding:7px 9px;font-size:11px;font-weight:650}.sun-control select{max-width:100%;font:inherit;color:var(--ink);background:#fbfaf4;border:1px solid var(--line);border-radius:6px;padding:4px}
+.map{position:absolute;right:clamp(12px,2.25vw,32px);bottom:57px;width:153px;padding:8px 8px 7px;color:#4f5c53}.map canvas{width:135px;height:109px;display:block}.map div{text-align:center;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.help{position:absolute;bottom:13px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:20px;background:#20332beb;color:#fff;padding:8px 15px;font-size:12px;font-weight:550;pointer-events:none}
+.touch{position:absolute;display:none;bottom:57px;left:14px;touch-action:none;gap:3px;grid-template-columns:repeat(3,36px);grid-template-rows:repeat(2,33px)}.touch button{border-radius:7px;background:#fbfaf4e8;border:1px solid #fbfaf4;font-size:18px;box-shadow:0 1px 6px #22352928;padding:0}.touch button:first-child{grid-column:2}.touch button:nth-child(2){grid-column:1;grid-row:2}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:16px 22px;max-width:min(430px,90vw);box-shadow:0 3px 14px #29382f33;z-index:4}
+[hidden]{display:none!important}
+body[data-mode=outside] #view{background:linear-gradient(#b9d3e3,#e4ebf0)}
+@media(max-width:730px){header{gap:8px;align-items:flex-start;flex-direction:column;padding:10px 13px}.modes button{padding:5px 9px}.rooms{top:10px;left:10px;width:auto;padding:5px;max-width:calc(100% - 117px)}.rooms h2{display:none}.spots{display:flex;overflow:auto;scrollbar-width:thin}.spots button{white-space:nowrap;padding:5px 6px}.spots button span:last-child{display:none}.tools{top:10px;right:10px}.tools button{padding:6px 8px;font-size:11px}.map{width:116px;bottom:48px;right:9px}.map canvas{width:98px;height:80px}.help{font-size:10px;bottom:10px;padding:7px 10px}}
+@media(pointer:coarse){body[data-mode=walk] .touch{display:grid}}
+</style>
+</head>
+<body data-mode="orbit">
+<header>
+  <div><h1>Chalúpka nad garážou</h1><p class="subtitle">3D prehliadka · 2. nadzemné podlažie</p></div>
+  <nav class="modes" aria-label="Režim pohľadu">
+    <button data-mode="orbit" aria-pressed="true">Pohľad zhora</button>
+    <button data-mode="walk" aria-pressed="false">Prechádzka</button>
+    <button data-mode="outside" aria-pressed="false">Exteriér</button>
+  </nav>
+</header>
+<main>
+  <canvas id="view" tabindex="0" aria-label="Interaktívny 3D model domčeka"></canvas>
+  <aside class="panel rooms" id="rooms" aria-label="Miestnosti"><h2>Miestnosti</h2><div class="spots"></div></aside>
+  <aside class="panel rooms" id="facades" aria-label="Pohľady na fasádu" hidden><h2>Pohľady</h2><div class="spots"></div></aside>
+  <div class="tools">
+    <button class="panel" id="bath-mirror" aria-expanded="false" hidden>Otvoriť zrkadlovú skrinku</button>
+    <button class="panel" id="bench-storage" aria-expanded="false" hidden>Otvoriť rohový box</button>
+    <button class="panel" id="reset">Úvodný pohľad</button>
+    <button class="panel" id="door" hidden>Otvoriť dvere</button>
+    <button class="panel" id="attic">Zložiť schody</button>
+    <button class="panel" id="attic-view">Hore do úložného priestoru</button>
+    <button class="panel" id="wardrobe">Odkryť časť pri okne</button>
+    <label class="panel sun-control" for="quality">Kvalita obrazu<select id="quality">
+      <option value="auto" selected>Automaticky</option><option value="smooth">Plynulosť</option><option value="detail">Ostrosť</option>
+    </select></label>
+    <label id="sun-panel" class="panel sun-control" hidden>Slnko na poludnie<select id="sun-season"></select></label>
+  </div>
+  <aside class="panel map" id="map" hidden aria-label="Poloha v pôdoryse"><canvas id="minimap" width="270" height="218"></canvas><div>Poloha v pôdoryse</div></aside>
+  <div class="touch" aria-label="Ovládanie chôdze"><button data-key="KeyW" aria-label="Dopredu">↑</button><button data-key="KeyA" aria-label="Doľava">←</button><button data-key="KeyS" aria-label="Dozadu">↓</button><button data-key="KeyD" aria-label="Doprava">→</button></div>
+  <p class="help" id="help"></p>
+  <p class="center" id="error" role="status" hidden></p>
+</main>
+<script>
+(() => {
+  const message = document.querySelector("#error");
+  const showError = () => {
+    message.textContent = "Prehliadku sa nepodarilo spustiť. Skús súbor znovu otvoriť.";
+    message.hidden = false;
+  };
+  window.addEventListener("error",showError);
+  try {
+const meshes = [], barriers = [], doors = [];
+const pi = Math.PI;
+const materials = {};
+function material(id, color, kind=0, opacity=1, gloss=.15) {
+  materials[id] = { color: color.match(/../g).map(c=>parseInt(c,16)/255), kind, opacity, gloss };
+}
+material("plaster","e9e3d7",1);
+material("ceiling","f6f2e8",1);
+material("oak","bb936b",2);
+material("endwood","dcc0a0",3);
+material("clad","a9947a",4);
+material("pergolaWood","ad9780",3);
+material("balconyWood","a87a57",3);
+material("terrace","927359",2);
+material("concrete","93928c",1);
+material("plinth","797873",8);
+material("garageDoor","6b4939",4);
+material("ground","aaada2",1);
+material("frame","373c37",0,1,.25);
+material("steel","2b302c",0,1,.34);
+material("roof","3e4545",0,1,.28);
+material("tile","adaeaa",5);
+material("walltile","d4d5ca",6,1,.24);
+material("blue","4e7c93",7,1,.34);
+material("glass","9ac6ce",0,.24,.6);
+material("showerglass","bdd8cd",0,.16,.6);
+material("polycarbonate","97a5ad",0,.30,.62);
+material("polyRib","647985",0,.40,.40);
+material("polyJoin","6f7c83",0,.92,.34);
+material("pvFrame","202427",0,1,.34);
+material("pvCell","23313f",0,1,.55);
+material("pvGrid","526273",0,1,.24);
+material("ceramic","eeece3",0,1,.38);
+material("basin","d4dbd9",0,1,.4);
+material("water","75999d",0,1,.65);
+material("black","242927",0,1,.52);
+material("stone","414842",8,1,.23);
+material("silver","acb4ae",0,1,.75);
+material("ivory","eee8db",1,1,.2);
+material("fabric","a6a996",9);
+material("pillow","d6bf9a",9);
+material("olive","808c70",9);
+material("linen","e5ddd1",9);
+material("bedUpholstery","626168",9,1,.12);
+material("bedSeam","535258",9,1,.12);
+material("bedTopper","edebe7",9,1,.14);
+material("tvPanel","10171d",0,1,.68);
+material("wallCork","c58e52",11,1,.09);
+material("benchUpholstery","303034",9,1,.13);
+material("rug","d1c1a7",9);
+material("leaf","647a55",1);
+material("leaf2","8d9b6e",1);
+material("pot","ba8063",1);
+material("stoveBody","303335",0,1,.27);
+material("stoveTrim","1b1e20",0,1,.36);
+material("hearth","242729",0,1,.64);
+material("stoveGlass","51535a",0,.19,.70);
+material("firebrick","372521",1);
+material("ember","b63218",10);
+material("fire","f3661c",10);
+material("gold","ffab3c",10);
+material("fireCore","ffe08d",10);
+material("screen","303b3b",0,1,.5);
+material("mirror","99b3ad",0,1,.8);
+material("wardrobeMirror","b2c1c6",0,1,1);
+material("bathMirror","b9c9cb",0,1,1);
+material("kitchenOak","c6ad8e",3,1,.23);
+material("kitchenStone","37383a",8,1,.34);
+material("kitchenMosaic","a19a8e",7,1,.19);
+material("kitchenGrip","797d7b",0,1,.58);
+material("light","ffecd0",10);
+material("door","625c51",3);
+material("soil","604d40",1);
+
+function mesh(name, mat, group, points, faces) {
+  meshes.push({name,mat,group,points,faces});
+}
+const boxFaces = [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]];
+function prism(name, mat, group, x0,x1,z0,z1, bottom, top) {
+  const corners = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+  const heights = h => corners.map(([x,z])=>[x, typeof h==="function"?h(x,z):h,z]);
+  mesh(name,mat,group,[...heights(bottom),...heights(top)],boxFaces);
+}
+function box(name,mat,x,y,z,dx,dy,dz, group="fixed", yaw=0) {
+  const p = (a,b,c) => [x+a*Math.cos(yaw)-c*Math.sin(yaw),y+b,z+a*Math.sin(yaw)+c*Math.cos(yaw)];
+  const points = [-dy/2,dy/2].flatMap(b=>[p(-dx/2,b,-dz/2),p(dx/2,b,-dz/2),p(dx/2,b,dz/2),p(-dx/2,b,dz/2)]);
+  mesh(name,mat,group,points,boxFaces);
+}
+function oval(name,mat,x,y,z,rx,rz,h,group="fixed",sides=24,top=1,tilt=0) {
+  const c=Math.cos(tilt),s=Math.sin(tilt);
+  const points = [-h/2,h/2].flatMap((v,j)=>Array.from({length:sides},(_,i)=>{
+    const angle=2*pi*i/sides, scale=j?top:1, localX=rx*Math.cos(angle)*scale;
+    return [x+localX*c-v*s,y+localX*s+v*c,z+rz*Math.sin(angle)*scale];
+  }));
+  const lower=Array.from({length:sides},(_,i)=>i), upper=lower.map(i=>i+sides);
+  mesh(name,mat,group,points,[lower,upper.slice().reverse(),...lower.map(i=>{
+    const j=(i+1)%sides;return [i,sides+i,sides+j,j];
+  })]);
+}
+function sphere(name,mat,x,y,z,rx,ry,rz,group="fixed", yaw=0, detail=12) {
+  const points=[], faces=[], rings=8;
+  for(let a=0;a<=rings;a++) {
+    const latitude=(a/rings-.5)*pi;
+    for(let i=0;i<detail;i++) {
+      const azimuth=2*pi*i/detail, u=rx*Math.cos(latitude)*Math.cos(azimuth), v=rz*Math.cos(latitude)*Math.sin(azimuth);
+      points.push([x+u*Math.cos(yaw)-v*Math.sin(yaw),y+ry*Math.sin(latitude),z+u*Math.sin(yaw)+v*Math.cos(yaw)]);
+    }
+  }
+  for(let j=0;j<rings;j++)for(let i=0;i<detail;i++) {
+    const k=(i+1)%detail;faces.push([j*detail+i,(j+1)*detail+i,(j+1)*detail+k,j*detail+k]);
+  }
+  mesh(name,mat,group,points,faces);
+}
+function rod(name,mat,a,b,r,group="fixed",sides=12) {
+  const sub=(p,q)=>p.map((v,i)=>v-q[i]), cross=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];
+  const norm=p=>p.map(v=>v/(Math.hypot(...p)||1));
+  const axis=norm(sub(b,a)), u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])), v=cross(u,axis);
+  const points=[a,b].flatMap(p=>Array.from({length:sides},(_,i)=>p.map((c,j)=>c+r*(u[j]*Math.cos(i*2*pi/sides)+v[j]*Math.sin(i*2*pi/sides)))));
+  const ids=Array.from({length:sides},(_,i)=>i);
+  mesh(name,mat,group,points,[ids,ids.map(i=>i+sides).reverse(),...ids.map(i=>[i,i+sides,(i+1)%sides+sides,(i+1)%sides])]);
+}
+const coll=(x0,x1,z0,z1)=>barriers.push([x0,x1,z0,z1]);
+const furniture=(x,z,dx,dz)=>coll(x-dx/2,x+dx/2,z-dz/2,z+dz/2);
+const roofPitch=7*pi/180;
+const top = x => 3.956-x*Math.tan(roofPitch);
+const slope = x => 2.414+(8.375-x)*Math.tan(7*pi/180);
+const structureX=8.450, structureZ=4.500, finish=.155, exteriorX=8.76, exteriorZ=4.81;
+const facadeBase=-.412;
+const metalBandBase=top(exteriorX)-.05;
+const fasciaTop=x=>top(x)-.035;
+const roofSeamStart=.22, roofSeamSpacing=.874;
+const inX0=.385, inX1=8.375, inZ0=.385, inZ1=4.425;
+const bedWall=2.585, bedBack=2.715, bathWest=1.695, bathInner=1.825;
+const bathWall=4.315, bathBack=4.580;
+const basinZ=2.239, toiletZ=3.083;
+const showerX=3.895, showerZ=3.973, showerStart=3.537;
+const showerRailY=2.036, showerRailHeight=.027;
+const showerTop=showerRailY+showerRailHeight/2;
+const backsplashBottom=.86, backsplashTop=1.40, mosaicDepth=.010;
+const mirrorTop=showerTop-.05, mirrorWidth=.534;
+const mirrorPocket={start:basinZ-.260,end:basinZ+.260,bottom:backsplashTop+.006,top:mirrorTop-.006,recess:.145};
+const toiletPocket={start:toiletZ-.325,end:toiletZ+.325,bottom:1.55,top:mirrorTop,recess:.145};
+const showerRecess=.140, showerLining=.008, showerSillRearY=1.172;
+const showerSillDepth=mosaicDepth+showerRecess-showerLining;
+const showerSillRise=showerSillDepth*Math.tan(35*pi/180);
+const showerPocket={start:4.037,end:4.317,bottom:showerSillRearY-showerSillRise-showerLining,top:1.62,recess:showerRecess};
+const roomDoor={start:.735,end:1.635,bottom:0,top:2.05,id:"izba"};
+const bathDoor={start:2.765,end:3.465,bottom:0,top:2.05,id:"kupelna"};
+const entryDoor={start:3.575,end:4.655,bottom:0,top:2.265,id:"vstup"};
+const windowOpening=(start,width,height,sill)=>({start,end:start+width,bottom:sill,top:sill+height});
+const kitchenRearWindow=windowOpening(5.080,1.380,.730,1.535);
+const southWindow=windowOpening(2.145,1.380,1.380,.885);
+const stoveWidth=.60, stoveX=kitchenRearWindow.end+stoveWidth/2, ventX=6.760;
+
+function wall({name,axis,from,to,a,b,openings=[],outer=false,face=0}) {
+  const section=(s,e,lo,hi,mat,g,inner=a)=>{
+    const v=(x,z)=>axis==="x"?[x,z]:[z,x];
+    const [x0,z0]=v(s,inner),[x1,z1]=v(e,b);
+    prism(name,mat,g,x0,x1,z0,z1,lo,hi);
+  };
+  function facadeSegment(label,mat,s,e,lo,hi,relief=0) {
+    const edge=(face<0?a+.004:b-.004)+face*relief;
+    const start=axis==="z"&&s===inZ0?0:s, end=axis==="z"&&e===inZ1?exteriorZ:e;
+    const [x0,z0]=axis==="x"?[s,edge-.009]:[edge-.009,start];
+    const [x1,z1]=axis==="x"?[e,edge+.009]:[edge+.009,end];
+    prism(label+" · "+name,mat,"facade",x0,x1,z0,z1,lo,hi);
+  }
+  function segment(s,e,lo=0,hi) {
+    if(e-s<.00001) return;
+    const height = hi??((x)=>slope(x)+.009);
+    const group = outer?"walls":"partitions";
+    section(s,e,lo,height,"plaster",group);
+    const cut=outer?.72:1.06;
+    if(lo<cut&&(typeof hi!=="number"||hi>cut)){
+      section(s,e,cut-.002,cut+.004,outer?"endwood":"plaster","cutCaps");
+    }
+    if(outer)facadeSegment("Vodorovný obklad","clad",s,e,lo,hi??metalBandBase);
+    if(lo===0){
+      const [x0,z0]=axis==="x"?[s,a]:[a,s], [x1,z1]=axis==="x"?[e,b]:[b,e];
+      coll(x0,x1,z0,z1);
+    }
+  }
+  if(outer){
+    facadeSegment("Vodorovný obklad","clad",from,to,facadeBase,0);
+    facadeSegment("Strešný plech na fasáde","roof",from,to,metalBandBase,fasciaTop,.004);
+    const seamStart=axis==="z"?roofSeamStart:.34;
+    const step=axis==="z"?roofSeamSpacing:.64;
+    for(let t=seamStart;t+ .013<(axis==="z"?exteriorZ:to);t+=step){
+      facadeSegment("Drážka plechu na fasáde","steel",t,t+.013,metalBandBase+.013,fasciaTop,.011);
+    }
+  }
+  let cursor=from;
+  for(const hole of openings){
+    segment(cursor,hole.start);
+    if(hole.bottom) segment(hole.start,hole.end,0,hole.bottom);
+    segment(hole.start,hole.end,hole.top);
+    if(hole.recess){
+      section(hole.start,hole.end,hole.bottom,hole.top,"plaster","partitions",a+hole.recess);
+    }else{
+      opening(axis,a,b,face,hole);
+    }
+    cursor=hole.end;
+  }
+  segment(cursor,to);
+}
+function opening(axis,a,b,face,o) {
+  const center=(a+b)/2;
+  const width=o.end-o.start, h=o.top-o.bottom, middle=(o.start+o.end)/2;
+  const set=(name,m,u,y,w,hh,d,g="openings",shift=0)=>{
+    if(axis==="x")box(name,m,u,y,center+shift,w,hh,d,g);
+    else box(name,m,center+shift,y,u,d,hh,w,g);
+  };
+  const f=o.id?.06:.062, depth=o.id?.155:.107;
+  for(const at of [o.start+f/2,o.end-f/2])set("Zárubňa / rám","frame",at,o.bottom+h/2,f,h,depth);
+  set("Horný rám","frame",middle,o.top-f/2,width,f,depth);
+  const frameOutside=center+face*(depth/2-.008);
+  const claddingOutside=(face<0?a:b)+face*.005;
+  if(face){
+    const returnDepth=Math.abs(claddingOutside-frameOutside);
+    const returnShift=(claddingOutside+frameOutside)/2-center;
+    const revealCladding=.018;
+    const label=o.id?" vchodu":"";
+    for(const at of [o.start+revealCladding/2,o.end-revealCladding/2]){
+      set("Drevený obklad ostenia"+label,"clad",at,o.bottom+h/2,
+        revealCladding,h,returnDepth,"facade",returnShift);
+    }
+    set("Drevený obklad nadpražia"+label,"clad",middle,o.top-revealCladding/2,
+      width-2*revealCladding,revealCladding,returnDepth,"facade",returnShift);
+  }
+  if(o.id){
+    const hinge=o.id==="vstup"?o.start+f:o.id==="kupelna"?o.start+f:o.start+f;
+    const loc = axis==="x"?[hinge,0,center]:[center,0,hinge];
+    const closed = axis==="x"?0:pi/2;
+    const angle = o.id==="kupelna"?1.48:pi/2;
+    const group="door:"+o.id, leafWidth=width-2*f, leafHeight=h-f-.012;
+    doors.push({id:o.id,x:loc[0],z:loc[2],closed,angle,width:leafWidth});
+    box("Dverné krídlo · "+o.id,"door",leafWidth/2,leafHeight/2+.012,0,leafWidth,leafHeight,.045,group);
+    box("Dverné krídlo v pohľade zhora · "+o.id,"door",leafWidth/2,1.052,0,leafWidth,.018,.045,"doorCut:"+o.id);
+    if(o.id==="vstup"){
+      const glassTop=1.95, glassBottom=.265;
+      const glassY=(glassTop+glassBottom)/2, glassHeight=glassTop-glassBottom;
+      box("Presklenie vchodových dverí","frame",leafWidth*.62,glassY,0,.24,glassHeight,.048,group);
+      box("Matné presklenie","mirror",leafWidth*.62,glassY,0,.196,glassHeight-.055,.053,group);
+    }
+    for(const side of [-1,1]){
+      box("Rozeta","steel",leafWidth-.087,1.04,side*.027,.042,.15,.013,group);
+      box("Kľučka","silver",leafWidth-.119,1.055,side*.070,.10,.02,.024,group);
+    }
+    return;
+  }
+  set("Dolný rám","frame",middle,o.bottom+f/2,width,f,depth);
+  if(width>1&&h>1){set("Stredový stĺpik","frame",middle,o.bottom+h/2,.064,h,depth*.8);}
+  set("Okenné sklo","glass",middle,o.bottom+h/2,width-2*f,h-2*f,.009);
+  set("Vnútorný parapet","ivory",middle,o.bottom+.016,width+.045,.028,.236,"openings",-face*.075);
+  const sillOutside=claddingOutside+face*.039;
+  const sillShift=(sillOutside+frameOutside)/2-center;
+  set("Vonkajší antracitový parapet","frame",middle,o.bottom-.007,
+    width+.047,.026,Math.abs(sillOutside-frameOutside),"facade",sillShift);
+}
+wall({name:"Stena pri terase",axis:"x",from:0,to:exteriorX,a:0,b:inZ0,
+  openings:[entryDoor,windowOpening(6.625,1.38,.730,1.535)],outer:true,face:-1});
+wall({name:"Stena pri kuchynskej linke",axis:"x",from:0,to:exteriorX,a:inZ1,b:exteriorZ,
+  openings:[windowOpening(2.805,.530,.730,1.535),kitchenRearWindow],outer:true,face:1});
+wall({name:"Štít pri izbe",axis:"z",from:inZ0,to:inZ1,a:0,b:inX0,
+  openings:[windowOpening(1.285,1.380,1.380,.885)],outer:true,face:-1});
+wall({name:"Štít pri sedačke",axis:"z",from:inZ0,to:inZ1,a:inX1,b:exteriorX,
+  openings:[southWindow],outer:true,face:1});
+wall({name:"Priečka izby",axis:"z",from:inZ0,to:inZ1,a:bedWall,b:bedBack,openings:[roomDoor]});
+wall({name:"Priečka pri kúpeľni",axis:"x",from:bedBack,to:bathBack,a:bathWest,b:bathInner,openings:[bathDoor]});
+wall({name:"Priečka kuchyne",axis:"z",from:bathInner,to:inZ1,a:bathWall,b:bathBack,
+  openings:[mirrorPocket,toiletPocket,showerPocket]});
+
+prism("Drevená podlahová skladba nad garážou","endwood","fixed",
+  .012,exteriorX-.012,.012,exteriorZ-.012,facadeBase+.012,-.024);
+prism("Drevená podlaha · 2. NP","oak","fixed",inX0,inX1,inZ0,inZ1,-.024,0);
+const flatCeiling=2.6;
+const wardrobe={x0:.395,x1:1.695,z0:inZ0,z1:inZ0+.5};
+const {x0:wx0,x1:wx1,z0:wz0,z1:wz1}=wardrobe;
+const wx=(wx0+wx1)/2, board=.018;
+const cabinet=(name,mat,x,y,z,dx,dy,dz,group="wardrobe")=>box(name,mat,x,y,z,dx,dy,dz,group);
+cabinet("Zadná stena skrine","ivory",wx,flatCeiling/2,wz0+board/2,1.3,flatCeiling,board);
+for(const x of [wx0+board/2,wx1-board/2])
+  cabinet("Bočnica vstavanej skrine","ivory",x,flatCeiling/2,(wz0+wz1)/2,board,flatCeiling,.5);
+for(const y of [.065,flatCeiling-board/2])
+  cabinet("Vodorovný panel skrine","ivory",wx,y,(wz0+wz1)/2,1.3-2*board,board,.5);
+cabinet("Stredová priečka","ivory",wx,1.10,.60,board,2.08,.400);
+const bayWidth=.65-1.5*board, windowBay=(wx0+wx)/2, doorBay=(wx+wx1)/2;
+for(const [x,y,width] of [
+  [wx,2.15,1.3-2*board],[windowBay,1.86,bayWidth],[doorBay,1.86,bayWidth],
+  [doorBay,1.55,bayWidth],[doorBay,1.25,bayWidth],[windowBay,.77,bayWidth]
+]){
+  cabinet("Polica vstavanej skrine","ivory",x,y,.598,width,board,.39);
+}
+for(const [x,y] of [[windowBay,1.79],[doorBay,1.19]])
+  rod("Šatníková tyč","steel",[x-bayWidth/2,y,.65],[x+bayWidth/2,y,.65],.011,"wardrobe");
+for(const y of [.158,.331,.504,.677]){
+  cabinet("Čelo zásuvky","ivory",windowBay,y,.783,bayWidth,.164,.020);
+  cabinet("Úchyt zásuvky","silver",windowBay,y+.051,.798,.11,.012,.012);
+}
+for(const y of [.085,2.563])
+  cabinet("Dvojkoľajnica posuvných dverí","silver",wx,y,wz1-.044,1.3-2*board,.017,.081);
+const leafWidth=.642;
+for(const [state,shiftLeft,shiftRight] of [["closed",0,0],["left",.604,0],["right",0,-.604]]){
+  for(const [side,x,z] of [["okno",wx0+.336+shiftLeft,wz1-.025],["dvere",wx1-.336+shiftRight,wz1-.057]]){
+    const group="wardrobe:"+state;
+    cabinet("Rám posuvného krídla · "+side,"silver",x,1.324,z,leafWidth,2.446,.022,group);
+    cabinet("Zrkadlo posuvného krídla · "+side,"wardrobeMirror",x,1.324,z+.012,leafWidth-.034,2.402,.003,group);
+  }
+}
+const shelfX0=wx1,shelfX1=bedWall-.027,shelfZ1=inZ0+.25;
+for(const x of [shelfX0+board/2,shelfX1-board/2])
+  cabinet("Bočnica knižného regála","ivory",x,1.28,(inZ0+shelfZ1)/2,board,2.52,.25);
+for(const y of [.08,.39,.71,1.04,1.37,1.70,2.03,2.36,2.53])
+  cabinet("Polica knižného regála","ivory",(shelfX0+shelfX1)/2,y,(inZ0+shelfZ1)/2,shelfX1-shelfX0-2*board,board,.25);
+coll(wx0,wx1,wz0,wz1);
+coll(shelfX0,shelfX1,inZ0,shelfZ1);
+const attic={x0:.65,x1:1.40,z0:1.67,z1:2.97,foot:1.35};
+const {x0:ax0,x1:ax1,z0:az0,z1:az1,foot:footZ}=attic;
+const atticX=(ax0+ax1)/2, atticDeck=flatCeiling+.05;
+const atticSurround=[
+  [inX0,ax0,inZ0,inZ1],[ax1,bedWall,inZ0,inZ1],
+  [ax0,ax1,inZ0,az0],[ax0,ax1,az1,inZ1]
+];
+for(const bounds of atticSurround){
+  prism("Rovný strop izby","ceiling","roof",...bounds,flatCeiling,atticDeck-.012);
+  prism("Podlaha úložného priestoru","endwood","roof",...bounds,atticDeck-.012,atticDeck);
+}
+const frame=.034;
+for(const bounds of [
+  [ax0,ax0+frame,az0,az1],[ax1-frame,ax1,az0,az1],
+  [ax0+frame,ax1-frame,az0,az0+frame],[ax0+frame,ax1-frame,az1-frame,az1]
+]){
+  prism("Rám podkrovného otvoru","endwood","atticFrame",...bounds,flatCeiling-.014,atticDeck+.061);
+}
+const hingeZ=az1-frame-.006, hingeY=flatCeiling+.008;
+const lidLength=az1-az0-2*frame-.012;
+for(const [group,angle] of [["atticOpen",76*pi/180],["atticClosed",0]]){
+  const lidPoint=(x,t,h)=>[x,hingeY-t*Math.sin(angle)+h*Math.cos(angle),hingeZ-t*Math.cos(angle)-h*Math.sin(angle)];
+  const lidCorners=(h)=>[
+    lidPoint(ax0+frame+.005,lidLength,h),lidPoint(ax1-frame-.005,lidLength,h),
+    lidPoint(ax1-frame-.005,0,h),lidPoint(ax0+frame+.005,0,h)
+  ];
+  mesh("Poklop podkrovných schodov","ivory",group,[...lidCorners(-.011),...lidCorners(.022)],boxFaces);
+  rod("Madlo poklopu","steel",lidPoint(atticX-.06,lidLength-.10,-.016),lidPoint(atticX+.06,lidLength-.10,-.016),.012,group);
+}
+const ladderTopZ=az1-.15, ladderTopY=atticDeck;
+const ladderZ=y=>footZ+(ladderTopZ-footZ)*y/ladderTopY;
+const atticSteps=11, atticRise=.224;
+for(let i=1;i<=atticSteps;i++){
+  const y=i*atticRise;
+  box("Protišmykový stupeň","frame",atticX,y,ladderZ(y),.45,.028,.113,"atticOpen");
+  box("Zložený stupeň","frame",atticX,atticDeck+.025+i*.017,hingeZ-.22,.45,.013,.091,"atticClosed");
+}
+for(const x of [atticX-.239,atticX+.239]){
+  for(let i=0;i<=atticSteps;i++){
+    const low=i*atticRise, high=Math.min((i+1)*atticRise,ladderTopY);
+    for(const direction of [-1,1]){
+      const side=t=>{
+        const y=low+t*(high-low);
+        return [x+direction*.008,y,ladderZ(y)+direction*.073*Math.cos(pi*t)];
+      };
+      for(let part=0;part<4;part++)
+        rod("Nožnicové rameno","frame",side(part/4),side((part+1)/4),.010,"atticOpen",8);
+    }
+    const y=(low+high)/2,z=ladderZ(y);
+    rod("Čap nožnicového ramena","silver",[x-.021,y,z],[x+.021,y,z],.016,"atticOpen",10);
+  }
+  box("Gumová pätka","black",x,.022,footZ,.051,.044,.095,"atticOpen");
+  rod("Horný úchyt schodov","steel",[x,ladderTopY,ladderTopZ],[x,atticDeck+.036,hingeZ],.018,"atticOpen");
+}
+prism("Spojitý šikmý strop zádveria a kuchyne","ceiling","roof",0,exteriorX,0,exteriorZ,slope,x=>slope(x)+.036);
+prism("Skladba strechy","ceiling","roof",.012,exteriorX-.012,.012,exteriorZ-.012,x=>slope(x)+.036,x=>top(x)-.035);
+prism("Pultová strecha 7° · falcovaný plech","roof","roof",0,exteriorX,0,exteriorZ,x=>top(x)-.037,top);
+for(let z=roofSeamStart;z<4.73;z+=roofSeamSpacing){
+  prism("Stojatá drážka plechovej krytiny","steel","roof",0,exteriorX,z,z+.013,x=>top(x)-.002,x=>top(x)+.017);
+}
+const gutterX=exteriorX+.063;
+box("ZL · žľab na nižšej hrane strechy","silver",gutterX,2.860,2.405,.125,.072,4.86,"roof");
+
+const pvLong=1.990,pvShort=1.134,pvGap=.020,pvDepth=.030;
+function solarModule(name,group,place){
+  const outline=(u0,u1,v0,v1,depth)=>[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>place(u,v,depth));
+  const border=.018, glassDepth=pvDepth-.002;
+  const inner=depth=>outline(border,pvLong-border,border,pvShort-border,depth);
+  const frameFaces=boxFaces.filter((_,i)=>i!==1);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    frameFaces.push([4+i,8+i,8+j,4+j],[8+i,12+i,12+j,8+j]);
+  }
+  mesh(name,"pvFrame",group,[
+    ...outline(0,pvLong,0,pvShort,0),...outline(0,pvLong,0,pvShort,pvDepth),
+    ...inner(pvDepth),...inner(glassDepth)
+  ],frameFaces);
+  mesh("Aktívna plocha FVE · "+name,"pvCell",group,inner(glassDepth),[[0,3,2,1]]);
+  const points=[],faces=[];
+  function stripe(u0,u1,v0,v1){
+    const n=points.length;
+    points.push(...outline(u0,u1,v0,v1,glassDepth+.0008));
+    faces.push([n,n+3,n+2,n+1]);
+  }
+  for(let i=1;i<20;i++){
+    const u=border+(pvLong-2*border)*i/20;
+    stripe(u-.0011,u+.0011,border,pvShort-border);
+  }
+  for(let i=1;i<6;i++){
+    const v=border+(pvShort-2*border)*i/6;
+    stripe(border,pvLong-border,v-.0011,v+.0011);
+  }
+  mesh("Členenie článkov FVE · "+name,"pvGrid",group,points,faces);
+}
+const roofPVLong=(4*pvLong+3*pvGap)*Math.cos(roofPitch),roofPVWide=4*pvShort+3*pvGap;
+const pvRoofX=(exteriorX-roofPVLong)/2,pvRoofZ=(exteriorZ-roofPVWide)/2;
+for(let row=0;row<4;row++){
+  const x=pvRoofX+row*(pvLong+pvGap)*Math.cos(roofPitch);
+  for(let col=0;col<4;col++){
+    const left=pvRoofZ+col*(pvShort+pvGap);
+    solarModule("Strešný panel "+(row*4+col+1),"solarRoof",(u,v,d)=>{
+      const px=x+u*Math.cos(roofPitch);
+      return [px+d*Math.sin(roofPitch),top(px)+.077+d*Math.cos(roofPitch),left+v];
+    });
+  }
+  for(const along of [.31,pvLong-.31]){
+    const mid=x+along*Math.cos(roofPitch);
+    prism("Nosná lišta strešných panelov","pvFrame","solarRoof",
+      mid-.027,mid+.027,pvRoofZ,pvRoofZ+roofPVWide,s=>top(s)+.026,s=>top(s)+.077);
+  }
+}
+const wallPVSpan=4*pvShort+3*pvGap, wallPVTop=southWindow.bottom-.075;
+const wallPVStart=(exteriorZ-wallPVSpan)/2, wallPVBase=wallPVTop-pvLong;
+const wallPVBack=exteriorX+.109;
+for(let col=0;col<4;col++){
+  const start=wallPVStart+col*(pvShort+pvGap);
+  solarModule("Južný fasádny panel "+(col+1),"solarWall",
+    (u,v,d)=>[wallPVBack+d,wallPVBase+u,start+pvShort-v]);
+}
+for(const offset of [.31,pvLong-.31]){
+  const y=wallPVBase+offset;
+  box("Nosná lišta fasádnych panelov","pvFrame",wallPVBack-.022,y,exteriorZ/2,
+    .044,.036,wallPVSpan,"solarWall");
+  const anchorX=y>facadeBase?exteriorX+.003:exteriorX-finish;
+  for(let col=0;col<4;col++){
+    const z=wallPVStart+col*(pvShort+pvGap)+pvShort/2;
+    box("Konzola fasádneho panela","pvFrame",(anchorX+wallPVBack-.024)/2,y,z,
+      wallPVBack-.024-anchorX,.048,.054,"solarWall");
+  }
+}
+
+for(const at of [[4.72,.385,6.625,.385],[8.005,.385,8.375,.385],[8.375,.385,8.375,2.145],[8.375,3.525,8.375,4.425],[.385,.385,.385,4.425],
+  [.385,.385,2.585,.385],[.385,4.425,2.585,4.425],[2.715,.385,3.575,.385],[4.58,1.825,4.58,4.425],[4.58,4.425,8.375,4.425],[3.48,1.695,4.58,1.695]]){
+  const [x,z,X,Z]=at; box("Drevená soklová lišta","endwood",(x+X)/2,.034,(z+Z)/2,Math.max(.014,Math.abs(x-X)),.068,Math.max(.014,Math.abs(z-Z)),"skirting");
+}
+
+prism("Terasa 5,74 m²","terrace","fixed",.155,5.655,-1.045,0,-.124,-.048);
+prism("Čelo podlahy terasy","pergolaWood","fixed",.155,5.655,-1.060,0,-.177,-.124);
+for(const x of [.205,1.105,2.005,2.905,3.805,4.705,5.605])
+  box("Podlahový nosník terasy","pergolaWood",x,-.225,-.503,.10,.10,1.11,"fixed");
+for(const x of [.205,2.905,5.605])
+  box("Stĺp pergoly","pergolaWood",x,1.174,-.994,.10,2.660,.10,"pergola");
+box("S2 · pozdĺžna väznica pergoly","pergolaWood",2.905,2.385,-.994,5.50,.20,.10,"pergola");
+const canopyLeft=.132, canopyRight=5.678, canopyFront=-1.155, canopyWall=-.008, canopyThickness=.016;
+const canopyUnder=(_x,z)=>2.686+.047*(z-canopyFront)/(canopyWall-canopyFront);
+const canopyTop=(x,z)=>canopyUnder(x,z)+canopyThickness;
+for(let i=0;i<7;i++){
+  const x=.205+.9*i;
+  box("S1 · priečny trám pergoly","pergolaWood",x,2.585,-.488,.10,.20,1.20,"pergola");
+  prism("Spádová lišta pod krytinou pergoly","pergolaWood","pergola",
+    x-.032,x+.032,-1.087,canopyWall,2.684,canopyUnder);
+}
+const panelEdges=[canopyLeft,1.105,2.005,2.905,3.805,4.705,canopyRight];
+for(let i=0;i<panelEdges.length-1;i++){
+  const left=panelEdges[i]+.002,right=panelEdges[i+1]-.002;
+  prism("Komôrkový polykarbonát · panel "+(i+1),"polycarbonate","pergola",
+    left,right,canopyFront,canopyWall,canopyUnder,canopyTop);
+  const ribCount=Math.round((right-left)/.027), points=[], faces=[];
+  for(let cell=1;cell<ribCount;cell++){
+    const x=left+(right-left)*cell/ribCount;
+    const corners=[[x-.00075,canopyFront],[x+.00075,canopyFront],[x+.00075,canopyWall],[x-.00075,canopyWall]];
+    const offset=points.length;
+    for(const inset of [.001,canopyThickness-.001]){
+      for(const [rx,rz] of corners)points.push([rx,canopyUnder(rx,rz)+inset,rz]);
+    }
+    for(const face of boxFaces)faces.push(face.map(j=>j+offset));
+  }
+  mesh("Pozdĺžne komôrky krytiny · panel "+(i+1),"polyRib","pergola",points,faces);
+}
+for(const x of panelEdges.slice(1,-1)){
+  prism("Spojovací profil polykarbonátu","polyJoin","pergola",
+    x-.013,x+.013,canopyFront,canopyWall,(s,z)=>canopyTop(s,z)-.003,(s,z)=>canopyTop(s,z)+.004);
+}
+prism("Profil pri styku krytiny s fasádou","polyJoin","pergola",
+  canopyLeft,canopyRight,-.045,.002,(x,z)=>canopyTop(x,z)-.008,(x,z)=>canopyTop(x,z)+.012);
+const stairStart=3.737, stairEnd=4.637, halfStair=(stairStart+stairEnd)/2;
+const balconyRailZ=-.994, balconyHandrailY=.952, landingPostWidth=.045, balconyRight=5.605;
+function balconyPanel(axis, start, end, side) {
+  const panelLength=end-start, center=(start+end)/2;
+  const member=(name,at,y,width,height,depth)=>{
+    if(axis==="x")box(name,"balconyWood",at,y,side,width,height,depth,"balcony");
+    else box(name,"balconyWood",side,y,at,depth,height,width,"balcony");
+  };
+  member("Horné madlo dreveného zábradlia",center,balconyHandrailY,panelLength,.056,.075);
+  member("Spodná priečka dreveného zábradlia",center,.097,panelLength,.051,.055);
+  const count=Math.round(panelLength/.102), spacing=panelLength/count;
+  for(let i=0;i<count;i++){
+    const at=start+(i+.5)*spacing;
+    member("Zvislá drevená lamela balkóna",at,.523,spacing-.017,.801,.028);
+  }
+}
+for(const [start,end] of [[.255,2.855],[2.955,stairStart-landingPostWidth/2],[stairEnd+landingPostWidth/2,5.555]]){
+  balconyPanel("x",start,end,balconyRailZ);
+}
+for(const x of [.205,balconyRight]){
+  balconyPanel("z",-.944,-.012,x);
+  for(const y of [.097,balconyHandrailY]){
+    box("Kotviaca platňa balkónového zábradlia k fasáde","steel",x,y,-.010,.074,.084,.014,"balcony");
+  }
+}
+for(const x of [stairStart,stairEnd]){
+  box("Krátky spoločný stĺpik pri schodoch","steel",x,.466,balconyRailZ,
+      landingPostWidth,1.028,.065,"balcony");
+  box("Pätka spoločného stĺpika","steel",x,-.038,balconyRailZ,.076,.014,.075,"balcony");
+}
+const rise=2.364/13, going=.275;
+for(let i=0;i<12;i++) {
+  const z=-1.045-(i+.5)*going, y=-.048-(i+1)*rise;
+  box("OS · stupeň oceľového schodiska","roof",halfStair,y-.017,z,.90,.034,.258,"stairs");
+  for(let inset=-.065;inset<=.065;inset+=.065)
+    box("Protišmyková hrana stupňa","steel",halfStair,y+.003,z+inset,.874,.007,.013,"stairs");
+}
+for(const x of [stairStart,stairEnd]){
+  const start=-1.045, end=start-12*going, foot=-2.412;
+  mesh("Oceľová schodnica","steel","stairs",[
+    [x-.032,-.26,start],[x+.032,-.26,start],[x+.032,foot,end],[x-.032,foot,end],
+    [x-.032,-.09,start],[x+.032,-.09,start],[x+.032,foot+.17,end],[x-.032,foot+.17,end]
+  ],boxFaces);
+  const railEndY=foot+1.006, midOffset=.481;
+  rod("Čierne madlo schodiska","steel",[x,balconyHandrailY,balconyRailZ],[x,railEndY,end],.022,"stairs");
+  rod("Stredová rúrka schodiskového zábradlia","steel",
+    [x,balconyHandrailY-midOffset,balconyRailZ],[x,railEndY-midOffset,end],.010,"stairs");
+  for(const fraction of [.50,.95]){
+    const z=start+(end-start)*fraction;
+    const anchor=-.148+(foot+.248)*fraction;
+    const railY=balconyHandrailY+(railEndY-balconyHandrailY)*(z-balconyRailZ)/(end-balconyRailZ);
+    rod("Nosný stĺpik schodiskového zábradlia","steel",[x,anchor,z],[x,railY,z],.016,"stairs");
+  }
+}
+
+// Garáž pod vyšším štítom a okno pod terasou podľa pôdorysu 1. NP a pohľadov.
+const baseX0=.155,baseX1=8.605,baseZ0=.155,baseZ1=4.655,foot=-2.412,head=facadeBase;
+const garageWindow={x0:3.225,x1:4.925,sill:-1.512,head:-.512};
+prism("Podklad garáže","steel","outside",baseX0,baseX1,baseZ0,baseZ1,-2.47,foot);
+for(const [a,b] of [[baseX0,garageWindow.x0],[garageWindow.x1,baseX1]]) {
+  prism("Garáž · západná fasáda","concrete","outside",a,b,baseZ0,baseZ0+.25,foot,head);
+}
+prism("Garáž · murivo pod oknom","concrete","outside",garageWindow.x0,garageWindow.x1,baseZ0,baseZ0+.25,foot,garageWindow.sill);
+prism("Garáž · nadokenný pás","concrete","outside",garageWindow.x0,garageWindow.x1,baseZ0,baseZ0+.25,garageWindow.head,head);
+const garageWindowZ=baseZ0+.069, midGarageWindow=(garageWindow.x0+garageWindow.x1)/2;
+box("Garážové okno · sklo","mirror",midGarageWindow,-1.012,garageWindowZ,1.61,.92,.013,"outside");
+for(const y of [-1.47,-.554])
+  box("Garážové okno · vodorovný rám","garageDoor",midGarageWindow,y,garageWindowZ-.02,1.65,.066,.080,"outside");
+for(const x of [3.27,midGarageWindow,4.88])
+  box("Garážové okno · zvislý rám","garageDoor",x,-1.012,garageWindowZ-.02,.069,1.0,.080,"outside");
+const garageGateFrom=1.825,garageGateTo=3.925;
+for(const [a,b] of [[baseZ0,garageGateFrom],[garageGateTo,baseZ1]]) {
+  prism("Garáž · severný štít","concrete","outside",baseX0,baseX0+.25,a,b,foot,head);
+}
+box("Severná dvojkrídlová brána · zárubňa","frame",.176,(foot+head)/2,2.875,.071,2.0,2.10,"outside");
+for(const z of [2.374,3.376]){
+  box("Drevené krídlo brány","garageDoor",.128,-1.421,z,.030,1.922,.989,"outside");
+  for(let offset=-.392;offset<.41;offset+=.163)
+    box("Zvislá škára na bráne","soil",.111,-1.421,z+offset,.006,1.922,.006,"outside");
+}
+box("Kľučka garážovej brány","silver",.090,-1.406,2.785,.038,.019,.103,"outside");
+prism("Garáž · južný štít","concrete","outside",baseX1-.25,baseX1,baseZ0,baseZ1,foot,head);
+prism("Garáž · východná fasáda","concrete","outside",baseX0,baseX1,baseZ1-.25,baseZ1,foot,head);
+const rearGrade=x=>-2.912-x/exteriorX*.5;
+const sideSlope=(rearGrade(baseX1)-foot)/(baseX1-baseX0);
+const sideGrade=x=>x>baseX1?rearGrade(x):foot+Math.max(0,x-baseX0)*sideSlope;
+const grade=(x,z)=>foot+(sideGrade(x)-foot)*Math.max(0,Math.min(1,(z-baseZ0)/(baseZ1-baseZ0)));
+prism("Existujúci sokel · južný štít","plinth","outside",baseX1-.24,baseX1,baseZ0,baseZ1,(x,z)=>grade(x,z)-.006,foot);
+prism("Existujúci sokel · východná strana","plinth","outside",baseX0,baseX1,baseZ1-.24,baseZ1,x=>sideGrade(x)-.006,foot);
+const downspoutX=exteriorX-.51, downspoutZ=exteriorZ+.074, outletZ=exteriorZ-.075;
+const downspoutRoute=[
+  [gutterX,2.842,outletZ],
+  [gutterX,2.740,outletZ],
+  [gutterX,2.663,downspoutZ],
+  [downspoutX,2.439,downspoutZ]
+];
+const spoutRadius=.05;
+for(let i=1;i<downspoutRoute.length;i++){
+  rod("DZ · prechod od žľabu cez roh","silver",downspoutRoute[i-1],downspoutRoute[i],spoutRadius,"outside",20);
+  sphere("DZ · oblúk zvodu","silver",...downspoutRoute[i],spoutRadius,spoutRadius,spoutRadius,"outside",0,20);
+}
+rod("DZ · zvislý zvod na zadnej fasáde","silver",
+  downspoutRoute[downspoutRoute.length-1],[downspoutX,grade(downspoutX,downspoutZ)+.04,downspoutZ],
+  spoutRadius,"outside",20);
+for(const y of [1.8,.43,-.88,-2.04]){
+  const mountZ=y>head?exteriorZ+.005:baseZ1;
+  const innerPipeZ=downspoutZ-.03;
+  box("DZ · úchyt zvodu na zadnej fasáde","silver",downspoutX,y,(mountZ+innerPipeZ)/2,.035,.026,
+    innerPipeZ-mountZ,"outside");
+}
+// Delenie terénu podľa hrán garáže udrží zlom svahu presne v rohu pri bráne.
+const groundPatches=[
+  ["Terén pri terase",-24,16,-10,baseZ0],
+  ["Rovina pred garážovou bránou",-24,baseX0,baseZ0,11],
+  ["Svah od rohu garáže",baseX0,baseX1,baseZ1,11],
+  ["Terén za južným štítom",baseX1,16,baseZ0,baseZ1],
+  ["Terén za svahom",baseX1,16,baseZ1,11]
+];
+for(const [name,x0,x1,z0,z1] of groundPatches){
+  prism(name,"ground","ground",x0,x1,z0,z1,(x,z)=>grade(x,z)-.24,grade);
+}
+
+const runFront=3.815, runBack=inZ1, counterFront=3.795, counterTop=.925;
+const fridgeWidth=.60, fridgeHeight=2.30, fridgeLeft=inX1-fridgeWidth;
+const ovenLeft=stoveX-stoveWidth/2, ovenRight=stoveX+stoveWidth/2;
+const dishwasherWidth=.45, sinkCabinetWidth=.665, pullOutWidth=.20, drawersWidth=.35;
+const dishwasherRight=bathBack+dishwasherWidth;
+const sinkCabinetRight=dishwasherRight+sinkCabinetWidth;
+const drawersLeft=sinkCabinetRight+pullOutWidth, drawersRight=drawersLeft+drawersWidth;
+const pullOutRight=drawersRight+pullOutWidth;
+const sinkX=(dishwasherRight+sinkCabinetRight)/2, sinkZ=4.126, sinkHalfWidth=.25;
+const cabinetBoard=.017, upperDepth=.335, upperFront=inZ1-upperDepth;
+function kitchenCabinet(name,x0,x1,y0,y1,z0,z1,shelfY){
+  for(const x of [x0+cabinetBoard/2,x1-cabinetBoard/2])
+    box(name+" · bok","ivory",x,(y0+y1)/2,(z0+z1)/2,cabinetBoard,y1-y0,z1-z0);
+  box(name+" · chrbát","ivory",(x0+x1)/2,(y0+y1)/2,z1-.005,x1-x0-2*cabinetBoard,y1-y0,.010);
+  for(const y of [y0+cabinetBoard/2,shelfY])
+    box(name+" · polica","ivory",(x0+x1)/2,y,(z0+z1)/2,x1-x0-2*cabinetBoard,cabinetBoard,z1-z0-.021);
+}
+const kitchenFrontThickness=.021;
+function kitchenGrip(name,x0,x1,edgeY,frontZ,height,direction){
+  const section=[[0,.018],[.23,.018],[.43,.017],[.61,.014],[.77,.009],[.90,.004],[1,.0008]];
+  const count=section.length, last=count-1;
+  const leftBack=count, rightFront=2*count, rightBack=3*count;
+  const points=[x0,x1].flatMap(x=>[false,true].flatMap(back=>section.map(([level,depth])=>[
+    x,edgeY+direction*height*level,frontZ+(back?kitchenFrontThickness:depth)
+  ])));
+  const faces=[
+    [0,rightFront,rightBack,leftBack],
+    [last,leftBack+last,rightBack+last,rightFront+last],
+    [leftBack,rightBack,rightBack+last,leftBack+last]
+  ];
+  for(let i=0;i<last;i++){
+    const j=i+1;
+    faces.push([i,j,rightFront+j,rightFront+i]);
+    faces.push([i,leftBack+i,leftBack+j,j]);
+    faces.push([rightFront+i,rightFront+j,rightBack+j,rightBack+i]);
+  }
+  mesh("Profil úchopu · "+name,"kitchenGrip","fixed",points,direction>0?faces:faces.map(face=>face.reverse()));
+}
+function kitchenFront(name,x0,x1,y0,y1,z,edge="top",gripHeight=.022){
+  const gripAtTop=edge==="top", front=z-kitchenFrontThickness/2;
+  const panelBottom=y0+(gripAtTop?0:gripHeight), panelTop=y1-(gripAtTop?gripHeight:0);
+  x0+=.0015;
+  x1-=.0015;
+  prism(name,"kitchenOak","fixed",x0,x1,front,front+kitchenFrontThickness,panelBottom,panelTop);
+  kitchenGrip(name,x0,x1,gripAtTop?y1:y0,front,gripHeight,gripAtTop?-1:1);
+}
+function upperKitchenCabinet(name,x0,x1,y0,y1,insetHeight=0){
+  kitchenCabinet(name,x0,x1,y0+insetHeight,y1,upperFront,inZ1,(y0+y1)/2);
+  box(name+" · strop","ivory",(x0+x1)/2,y1-.009,(upperFront+inZ1)/2,x1-x0-2*cabinetBoard,.018,upperDepth);
+  kitchenFront(name+" · dvierka",x0+.002,x1-.002,y0+.003,y1-.003,upperFront-.011,"bottom");
+}
+coll(bathBack,inX1,counterFront,runBack);
+prism("Priebežný sokel linky","kitchenOak","fixed",bathBack,inX1,runFront+.056,runBack,.015,.096);
+const lowerBottom=.096, lowerTop=.886, frontZ=runFront-.011;
+box("Vstavaná chladnička s mrazničkou","ivory",(fridgeLeft+inX1)/2,(lowerBottom+fridgeHeight)/2,(runFront+runBack)/2,
+  fridgeWidth,fridgeHeight-lowerBottom,runBack-runFront);
+kitchenFront("Dvere mrazničky",fridgeLeft+.002,inX1-.002,lowerBottom+.002,counterTop-.003,frontZ,"top",.014);
+kitchenFront("Dvere chladničky",fridgeLeft+.002,inX1-.002,counterTop+.003,fridgeHeight,frontZ,"bottom",.014);
+
+function lowerKitchenCabinet(name,x0,x1,shelfY){
+  kitchenCabinet(name,x0,x1,lowerBottom,lowerTop,runFront,runBack,shelfY);
+  kitchenFront(name+" · dvierka",x0+.002,x1-.002,lowerBottom+.002,lowerTop-.002,frontZ);
+}
+const dishwasherX=(bathBack+dishwasherRight)/2;
+box("Vstavaná umývačka riadu","steel",dishwasherX,.486,(runFront+runBack)/2,dishwasherWidth,.780,runBack-runFront);
+kitchenFront("Čelo umývačky riadu",bathBack+.002,dishwasherRight-.002,.101,.883,frontZ);
+kitchenCabinet("Skrinka pod drezom",dishwasherRight,sinkCabinetRight,lowerBottom,lowerTop,runFront,runBack,.27);
+kitchenFront("Skrinka pod drezom · ľavé dvierka",dishwasherRight+.002,sinkX-.002,lowerBottom+.002,lowerTop-.002,frontZ);
+kitchenFront("Skrinka pod drezom · pravé dvierka",sinkX+.002,sinkCabinetRight-.002,lowerBottom+.002,lowerTop-.002,frontZ);
+lowerKitchenCabinet("Výsuv pri dreze",sinkCabinetRight,drawersLeft,.465);
+kitchenCabinet("Zásuvková skrinka",drawersLeft,drawersRight,lowerBottom,lowerTop,runFront,runBack,.33);
+const drawerHeight=(lowerTop-lowerBottom)/4;
+for(let i=0;i<4;i++){
+  const y=lowerBottom+i*drawerHeight;
+  kitchenFront("Čelo zásuvky "+(i+1),drawersLeft+.002,drawersRight-.002,y+.003,y+drawerHeight-.003,frontZ);
+}
+lowerKitchenCabinet("Výsuv pri rúre",drawersRight,pullOutRight,.465);
+prism("Vymedzovacia lišta pri rúre","kitchenOak","fixed",pullOutRight,ovenLeft,frontZ-.01,runFront,lowerBottom,lowerTop);
+const rightCabinetMid=(ovenRight+fridgeLeft)/2;
+lowerKitchenCabinet("Pravá spodná skrinka pri rúre",ovenRight,rightCabinetMid,.465);
+lowerKitchenCabinet("Pravá spodná skrinka pri chladničke",rightCabinetMid,fridgeLeft,.465);
+const holeX0=sinkX-sinkHalfWidth+.023,holeX1=sinkX+sinkHalfWidth-.023;
+const holeZ0=sinkZ-.178,holeZ1=sinkZ+.164;
+for(const [x0,x1,z0,z1] of [
+  [bathBack,holeX0,counterFront,runBack],[holeX1,fridgeLeft,counterFront,runBack],
+  [holeX0,holeX1,counterFront,holeZ0],[holeX0,holeX1,holeZ1,runBack]
+])prism("Tmavá pracovná doska","kitchenStone","fixed",x0,x1,z0,z1,.886,counterTop);
+roundedFixture("Čierny granitový drez","black",[
+  [.054,-.140,.123,.741,.038],
+  [.017,-.185,.172,.921,.017],
+  [0,-.202,.226,.934,.014],
+  [.045,-.160,.134,.934,.025],
+  [.078,-.129,.106,.752,.035]
+].map(([inset,front,back,y,radius])=>[
+  sinkX-sinkHalfWidth+inset,sinkX+sinkHalfWidth-inset,sinkZ+front,sinkZ+back,y,radius
+]));
+oval("Nerezová výpusť drezu","silver",sinkX,.755,sinkZ+.032,.041,.041,.009);
+oval("Sitko výpuste","frame",sinkX,.761,sinkZ+.032,.026,.026,.005);
+const tapZ=sinkZ+.18;
+oval("Pätka batérie","black",sinkX,.942,tapZ,.033,.033,.019);
+rod("Stojan batérie","black",[sinkX,.945,tapZ],[sinkX,1.167,tapZ],.015);
+const tapCurve=Array.from({length:12},(_,i)=>{
+  const a=i*Math.PI/11;
+  return [sinkX,1.167+.090*Math.sin(a),tapZ-.088+.088*Math.cos(a)];
+});
+for(let i=1;i<tapCurve.length;i++)
+  rod("Oblúk batérie","black",tapCurve[i-1],tapCurve[i],.014,"fixed",10);
+rod("Ústie batérie","black",[sinkX,1.170,tapZ-.176],[sinkX,1.128,tapZ-.176],.014);
+rod("Páčka batérie","black",[sinkX+.009,1.013,tapZ],[sinkX+.061,1.044,tapZ],.010);
+box("Indukčná doska","black",stoveX,.934,4.128,stoveWidth,.017,.50);
+for(const [offset,z,r] of [[-.125,4.015,.079],[.118,4.008,.108],[-.125,4.238,.102],[.124,4.237,.081]]){
+  oval("Okraj varnej zóny","frame",stoveX+offset,.945,z,r,r,.003);
+  oval("Varná zóna","black",stoveX+offset,.947,z,r-.005,r-.005,.004);
+}
+box("Rúra","silver",stoveX,.522,3.802,stoveWidth,.620,.035);
+box("Výplň pod rúrou","kitchenOak",stoveX,.155,frontZ,.594,.113,.021);
+box("Horná výplň modulu rúry","frame",stoveX,.859,frontZ,.594,.054,.021);
+box("Rám okna rúry","frame",stoveX,.477,3.782,.497,.356,.012);
+box("Okno rúry","black",stoveX,.477,3.774,.443,.306,.006);
+box("Madlo rúry","silver",stoveX,.700,3.750,.462,.023,.034);
+box("Displej rúry","screen",stoveX,.776,3.782,.132,.043,.008);
+for(const x of [stoveX-.177,stoveX+.177])
+  rod("Volič rúry","black",[x,.776,3.794],[x,.776,3.755],.022);
+const hoodBottom=1.752, hoodHeight=.075;
+upperKitchenCabinet("Horná skrinka digestora",ovenLeft,ovenRight,hoodBottom,fridgeHeight,hoodHeight);
+box("Telo digestora","silver",stoveX,hoodBottom+hoodHeight/2,(upperFront+inZ1)/2,stoveWidth,hoodHeight,upperDepth);
+box("Filter digestora","frame",stoveX,hoodBottom-.001,upperFront+.184,.494,.003,.205);
+box("Svetlo digestora","light",stoveX,hoodBottom-.001,upperFront+.034,.426,.003,.028);
+const kitchenBacksplashTop=kitchenRearWindow.bottom-.033;
+upperKitchenCabinet("Horná skrinka pri ľavom ostení",bathBack,kitchenRearWindow.start-.017,kitchenBacksplashTop,fridgeHeight);
+upperKitchenCabinet("Pravá horná skrinka pri digestore",ovenRight,rightCabinetMid,kitchenBacksplashTop,fridgeHeight);
+upperKitchenCabinet("Pravá horná skrinka pri chladničke",rightCabinetMid,fridgeLeft,kitchenBacksplashTop,fridgeHeight);
+prism("Mozaika nad pracovnou doskou","kitchenMosaic","fixed",bathBack,fridgeLeft,inZ1-.010,inZ1,counterTop,kitchenBacksplashTop);
+prism("Mozaika pod digestorom","kitchenMosaic","fixed",ovenLeft,ovenRight,inZ1-.010,inZ1,kitchenBacksplashTop,hoodBottom);
+const ventY=kitchenRearWindow.top-.105, ventBack=exteriorZ+.013;
+const ventBottom=ventY-.084, ventTop=ventY+.084;
+const ventFace=y=>ventBack+.050+.27*(y-ventBottom);
+box("Vývod digestora · montážna príruba","ivory",ventX,ventY,exteriorZ+.008,.194,.194,.016,"facade");
+rod("Potrubie digestora","silver",[ventX,ventY,4.30],[ventX,ventY,ventBack],.075,"outside");
+rod("Zvislé napojenie digestora","silver",[stoveX,hoodBottom+hoodHeight,4.31],[stoveX,ventY,4.31],.075);
+mesh("Vývod digestora · skosený kryt","ivory","facade",[
+  [ventX-.087,ventBottom,ventBack],[ventX+.087,ventBottom,ventBack],
+  [ventX+.087,ventBottom,ventFace(ventBottom)],[ventX-.087,ventBottom,ventFace(ventBottom)],
+  [ventX-.087,ventTop,ventBack],[ventX+.087,ventTop,ventBack],
+  [ventX+.087,ventTop,ventFace(ventTop)],[ventX-.087,ventTop,ventFace(ventTop)]
+],boxFaces);
+function ventGrillePart(name,mat,x0,x1,y0,y1,offset){
+  const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  const vertices=corners.map(([x,y])=>[x,y,ventFace(y)+offset]);
+  mesh(name,mat,"facade",vertices,[[0,1,2,3]]);
+}
+const grilleWidth=.154, grilleHeight=.137, grilleY=ventY-.006;
+const grilleX0=ventX-grilleWidth/2,grilleX1=ventX+grilleWidth/2;
+const grilleY0=grilleY-grilleHeight/2,grilleY1=grilleY+grilleHeight/2;
+ventGrillePart("Vývod digestora · tmavá mriežka","black",grilleX0,grilleX1,grilleY0,grilleY1,.001);
+for(let i=1;i<5;i++){
+  const x=grilleX0+i*grilleWidth/5;
+  ventGrillePart("Zvislé rebro mriežky digestora","frame",x-.0025,x+.0025,grilleY0,grilleY1,.003);
+}
+for(let i=1;i<3;i++){
+  const y=grilleY0+i*grilleHeight/3;
+  ventGrillePart("Vodorovné rebro mriežky digestora","frame",grilleX0,grilleX1,y-.0025,y+.0025,.0035);
+}
+const heaterX=5.92,heaterZ=.942,heaterRX=.237,heaterRZ=.218;
+const hearthOutline=[[heaterX+.43,.417],
+  ...Array.from({length:29},(_,i)=>{
+    const angle=i*pi/28;
+    return [heaterX+.43*Math.cos(angle),.942+.433*Math.sin(angle)];
+  }),[heaterX-.43,.417]];
+const hearthCount=hearthOutline.length;
+const hearthRing=hearthOutline.map((_,i)=>i);
+mesh("Zaoblená podložka pod kachle","hearth","heater",
+  [.002,.015].flatMap(y=>hearthOutline.map(([x,z])=>[x,y,z])),
+  [hearthRing,hearthRing.map(i=>i+hearthCount).reverse(),...hearthRing.map(i=>{
+    const j=(i+1)%hearthCount;
+    return [i,i+hearthCount,j+hearthCount,j];
+  })]);
+
+for(const [name,mat,bottom,top,rx,rz] of [
+  ["Sokel","stoveTrim",.016,.037,.225,.205],
+  ["Spodné dvierka","stoveBody",.035,.310,heaterRX,heaterRZ],
+  ["Škára pod ohniskom","stoveTrim",.310,.318,.232,.213],
+  ["Spodný diel ohniska","stoveBody",.318,.474,heaterRX,heaterRZ],
+  ["Horný diel ohniska","stoveBody",.814,.928,heaterRX,heaterRZ],
+  ["Škára horného dielu","stoveTrim",.928,.934,.232,.213],
+  ["Horný plášť","stoveBody",.934,1.256,heaterRX,heaterRZ],
+  ["Zaoblená horná doska","stoveTrim",1.256,1.269,.241,.222]
+]){
+  oval("Kachle · "+name,mat,heaterX,(bottom+top)/2,heaterZ,rx,rz,top-bottom,"heater",64);
+}
+const glassStart=.265*pi,glassEnd=pi-glassStart;
+function stoveArc(name,mat,from,to,bottom,top,rx,rz){
+  const count=Math.ceil((to-from)/(2*pi)*72)+1;
+  const angles=Array.from({length:count},(_,i)=>from+(to-from)*i/(count-1));
+  mesh(name,mat,"heater",[bottom,top].flatMap(y=>angles.map(a=>[heaterX+rx*Math.cos(a),y,heaterZ+rz*Math.sin(a)])),
+    angles.slice(1).map((_,i)=>[i,i+count,i+count+1,i+1]));
+}
+stoveArc("Kachle · zaoblený plášť okolo ohniska","stoveBody",glassEnd,glassStart+2*pi,.474,.814,heaterRX,heaterRZ);
+stoveArc("Kachle · spodná lišta skla","stoveTrim",glassStart,glassEnd,.474,.487,.237,.219);
+stoveArc("Kachle · horná lišta skla","stoveTrim",glassStart,glassEnd,.802,.814,.237,.219);
+stoveArc("Kachle · zakrivená sklokeramika ohniska","stoveGlass",glassStart,glassEnd,.487,.802,.234,.214);
+box("Kachle · tmavý výmaz ohniska","firebrick",heaterX,.646,heaterZ+.013,.331,.350,.038,"heater");
+for(const side of [-1,1]){
+  const edgeX=heaterX+side*.158;
+  box("Kachle · bočnica ohniska","firebrick",edgeX,.644,heaterZ+.084,.016,.336,.168,"heater");
+}
+box("Kachle · dno ohniska","black",heaterX,.484,heaterZ+.077,.322,.016,.196,"heater");
+for(const [x,z] of [[-.097,.077],[.018,.047],[.102,.083]]){
+  rod("Kachle · obhorené poleno","black",
+    [heaterX+x-.046,.500,heaterZ+z-.018],[heaterX+x+.050,.536,heaterZ+z+.026],.025,"heater",9);
+  rod("Kachle · žeravá hrana polena","ember",
+    [heaterX+x-.020,.516,heaterZ+z+.009],[heaterX+x+.038,.537,heaterZ+z+.030],.010,"heater",8);
+}
+for(const [i,x] of [-.122,-.086,-.052,-.021,.013,.047,.079,.112].entries()){
+  const y=.502+(i%3)*.010;
+  sphere("Kachle · žeravý uhlík",i%3?"ember":"fire",heaterX+x,y,heaterZ+.125+(i%2)*.012,
+    .023,.017,.014,"heater",i*.64,10);
+}
+function flame(mat,x,y,z,height,width,lean){
+  const levels=[[0,1,0],[.18,.87,-.14],[.40,.73,-.16],[.57,.53,.11],[.74,.36,.18],[.88,.18,.42],[1,.015,.78]];
+  const points=levels.flatMap(([t,scale,shift])=>[-1,1].map(side=>
+    [heaterX+x+width*(side*scale+shift)+lean*t*t,y+height*t,heaterZ+z+.018*Math.sin(pi*t)]));
+  const faces=levels.slice(1).map((_,i)=>[2*i,2*i+1,2*i+3,2*i+2]);
+  mesh("Kachle · členitý plameň",mat,"heater",points,faces);
+}
+for(const [x,y,z,height,width,lean] of [
+  [-.097,.491,.073,.239,.029,-.023],[-.061,.498,.111,.226,.032,.037],
+  [-.028,.504,.090,.271,.034,-.029],[.013,.507,.118,.277,.039,.037],
+  [.049,.501,.096,.226,.031,-.020],[.091,.502,.102,.252,.034,.016]
+]){
+  flame("fire",x,y,z,height,width,lean);
+  flame("gold",x-.003,y+.007,z+.018,height*.81,width*.58,lean*.65);
+  flame("fireCore",x+.001,y+.008,z+.029,height*.53,width*.28,lean*.38);
+}
+for(const y of [.583,.757]){
+  rod("Kachle · uchytenie rukoväti","stoveTrim",
+    [heaterX+.174,y,heaterZ+.145],[heaterX+.176,y,heaterZ+.180],.011,"heater");
+}
+rod("Kachle · zvislá rukoväť","stoveTrim",[heaterX+.176,.580,heaterZ+.183],[heaterX+.176,.763,heaterZ+.183],.008,"heater");
+const flueBend=slope(heaterX)-.128;
+rod("Dymovod kachlí","stoveTrim",[heaterX,1.244,heaterZ],[heaterX,flueBend,heaterZ],.070,"heater",40);
+sphere("Horné koleno dymovodu","stoveTrim",heaterX,flueBend,heaterZ,.070,.070,.070,"heater",0,32);
+rod("Dymovod cez obvodovú stenu","stoveTrim",[heaterX,flueBend,heaterZ],[5.91,flueBend,-.152],.070,"heater",36);
+rod("K1 · komín Schiedel","steel",[5.91,1.245,-.15],[5.91,4.927,-.15],.105,"outside");
+rod("K2 · komín Schiedel","steel",[1.76,-1.21,4.96],[1.76,4.927,4.96],.105,"outside");
+for(const [x,z] of [[5.91,-.15],[1.76,4.96]])oval("Komínová hlavica","steel",x,4.921,z,.112,.112,.070,"outside");
+furniture(heaterX,.893,.73,.75);
+
+const indoorAc={x:4.115,y:2.39,z:.43};
+box("V1 · klimatizácia","ivory",indoorAc.x,indoorAc.y,indoorAc.z,.94,.244,.204);
+box("Výduch klimatizácie","frame",indoorAc.x,indoorAc.y-.086,indoorAc.z+.104,.837,.030,.009);
+box("Ovládací panel jednotky","frame",indoorAc.x+.371,indoorAc.y-.007,indoorAc.z+.105,.08,.030,.009);
+box("Výduchová lamela","ceramic",indoorAc.x,indoorAc.y-.089,indoorAc.z+.110,.806,.009,.014);
+
+const outdoorAc={x:balconyRight+.295,y:.369,z:-.49};
+box("V2 · vonkajšia jednotka na pravom zábradlí","ivory",
+  outdoorAc.x,outdoorAc.y,outdoorAc.z,.32,.57,.72,"outside");
+for(let i=0;i<9;i++){
+  box("Ventilačná mriežka vonkajšej jednotky","silver",
+    outdoorAc.x+.167,outdoorAc.y-.196+i*.049,outdoorAc.z-.023,.015,.016,.57,"outside");
+}
+for(const z of [outdoorAc.z-.235,outdoorAc.z+.235]){
+  const mountX=balconyRight+.026, armTip=outdoorAc.x+.135, armY=outdoorAc.y-.30;
+  box("Konzola klimatizácie · úchyt na zábradlí","steel",mountX,.196,z,.028,.33,.044,"outside");
+  box("Konzola klimatizácie · rameno pod jednotkou","steel",
+    (mountX+armTip)/2,armY,z,armTip-mountX,.03,.047,"outside");
+  rod("Konzola klimatizácie · výstuha","steel",[mountX,.035,z],[outdoorAc.x-.04,armY-.014,z],.011,"outside");
+}
+
+function roundedFixture(name,mat,layers,transform=p=>p){
+  const cornerSteps=6, count=4*cornerSteps;
+  const points=layers.flatMap(([x0,x1,z0,z1,y,r])=>[
+    [x1-r,z1-r],[x0+r,z1-r],[x0+r,z0+r],[x1-r,z0+r]
+  ].flatMap(([x,z],corner)=>Array.from({length:cornerSteps},(_,step)=>{
+    const t=(corner+step/(cornerSteps-1))*pi/2;
+    return transform([x+r*Math.cos(t),y,z+r*Math.sin(t)]);
+  })));
+  const ring=Array.from({length:count},(_,i)=>i);
+  const faces=[ring,ring.map(i=>i+(layers.length-1)*count).reverse()];
+  for(let layer=0;layer<layers.length-1;layer++){
+    const base=layer*count;
+    for(const i of ring){
+      const j=(i+1)%count;
+      faces.push([base+i,base+i+count,base+j+count,base+j]);
+    }
+  }
+  mesh(name,mat,"fixed",points,faces);
+}
+
+// Obývačka: lavica B v rohu pri okne, na priľahlej stene sú kachle.
+const benchCornerX=inX1-.03, benchCornerZ=inZ0+.03;
+const benchShort=1.40, benchLong=1.60, benchDepth=.52, benchBaseDepth=.45;
+const benchHeight=.85, benchSeatHeight=.45, benchFrameTop=.409;
+const benchBaseInset=benchDepth-benchBaseDepth;
+const benchX0=benchCornerX-benchShort, benchZ1=benchCornerZ+benchLong;
+const benchInnerX=benchCornerX-benchDepth, benchInnerZ=benchCornerZ+benchDepth;
+const benchBaseX=benchCornerX-benchBaseInset, benchBaseZ=benchCornerZ+benchBaseInset;
+const seatOutline=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+const benchArms=[
+  ["krátke rameno",seatOutline(benchX0,benchInnerX,benchBaseZ,benchInnerZ)],
+  ["dlhé rameno",seatOutline(benchInnerX,benchBaseX,benchInnerZ,benchZ1)]
+];
+function benchCushion(name,outline,group="fixed",place=p=>p){
+  const cx=outline.reduce((sum,[x])=>sum+x,0)/outline.length;
+  const cz=outline.reduce((sum,[,z])=>sum+z,0)/outline.length;
+  const pad=[[benchFrameTop,.952],[benchFrameTop+.009,.976],[benchSeatHeight-.009,.975],[benchSeatHeight,.949]].flatMap(([y,scale])=>
+    outline.map(([x,z])=>place([cx+(x-cx)*scale,y,cz+(z-cz)*scale]))
+  );
+  const cap=[0,1,2,3];
+  const faces=[cap,[15,14,13,12]];
+  for(let level=0;level<3;level++){
+    const from=level*4;
+    for(const i of cap){
+      const j=(i+1)%4;
+      faces.push([from+i,from+i+4,from+j+4,from+j]);
+    }
+  }
+  mesh("Rohová lavica · tmavý sedák · "+name,"benchUpholstery",group,pad,faces);
+}
+for(const [name,outline] of benchArms){
+  mesh("Rohová lavica · drevené "+name,"kitchenOak","fixed",
+    [.349,benchFrameTop].flatMap(y=>outline.map(([x,z])=>[x,y,z])),boxFaces);
+  benchCushion(name,outline);
+}
+box("Rohová lavica · spodný nosník pri kachliach","kitchenOak",
+  (benchX0+benchInnerX)/2,.326,benchInnerZ-.028,benchInnerX-benchX0,.060,.045);
+box("Rohová lavica · spodný nosník pri okne","kitchenOak",
+  benchInnerX+.028,.326,(benchInnerZ+benchZ1)/2,.045,.060,benchZ1-benchInnerZ);
+box("Rohová lavica · krajná drevená noha pri kachliach","kitchenOak",
+  benchX0+.051,.195,(benchBaseZ+benchInnerZ)/2,.093,.390,benchBaseDepth);
+box("Rohová lavica · krajná drevená noha pri okne","kitchenOak",
+  (benchBaseX+benchInnerX)/2,.195,benchZ1-.051,benchBaseDepth,.390,.093);
+const cornerPanel=.022, cornerRim=.396;
+prism("Rohová lavica · dno rohového boxu","kitchenOak","fixed",
+  benchInnerX,benchBaseX,benchBaseZ,benchInnerZ,0,.027);
+for(const [part,x0,x1,z0,z1] of [
+  ["čelo",benchInnerX,benchInnerX+cornerPanel,benchBaseZ,benchInnerZ],
+  ["zadná stena",benchBaseX-cornerPanel,benchBaseX,benchBaseZ,benchInnerZ],
+  ["bok pri krátkom ramene",benchInnerX+cornerPanel,benchBaseX-cornerPanel,benchBaseZ,benchBaseZ+cornerPanel],
+  ["bok pri dlhom ramene",benchInnerX+cornerPanel,benchBaseX-cornerPanel,benchInnerZ-cornerPanel,benchInnerZ]
+]){
+  prism("Rohová lavica · rohový box · "+part,"kitchenOak","fixed",x0,x1,z0,z1,.027,cornerRim);
+}
+const cornerHingeZ=benchBaseZ+.026;
+const cornerLid=seatOutline(benchInnerX+.004,benchBaseX-.035,cornerHingeZ,benchInnerZ-.004);
+prism("Rohová lavica · lišta pod pántmi","kitchenOak","fixed",
+  benchInnerX,benchBaseX,benchBaseZ,cornerHingeZ,cornerRim,benchFrameTop);
+prism("Rohová lavica · lišta pod operadlom","kitchenOak","fixed",
+  benchBaseX-.035,benchBaseX,cornerHingeZ,benchInnerZ,cornerRim,benchFrameTop);
+for(const x of [benchInnerX+.086,benchBaseX-.112]){
+  rod("Rohová lavica · pánt rohového sedáka","frame",
+    [x-.021,cornerRim,cornerHingeZ],[x+.021,cornerRim,cornerHingeZ],.006,"fixed",8);
+}
+for(const [state,angle] of [["closed",0],["open",60*pi/180]]){
+  const group="benchLid:"+state, c=Math.cos(angle), s=Math.sin(angle);
+  const pose=([x,y,z])=>{
+    const dy=y-cornerRim, dz=z-cornerHingeZ;
+    return [x,cornerRim+c*dy+s*dz,cornerHingeZ+c*dz-s*dy];
+  };
+  mesh("Rohová lavica · doska rohového veka","kitchenOak",group,
+    [cornerRim,benchFrameTop].flatMap(y=>cornerLid.map(([x,z])=>pose([x,y,z]))),boxFaces);
+  benchCushion("rohové veko",cornerLid,group,pose);
+}
+box("Rohová lavica · tmavá krytka pri kachliach","frame",
+  benchX0+.0065,.190,(benchBaseZ+benchInnerZ)/2,.013,.099,.068);
+box("Rohová lavica · tmavá krytka pri okne","frame",
+  (benchBaseX+benchInnerX)/2,.190,benchZ1-.0065,.068,.099,.013);
+
+const benchBackOffset=y=>(benchHeight-y)*Math.tan(7*pi/180);
+const benchBackBottom=.535, benchBackThickness=.028;
+for(const x of [benchX0+.075,benchCornerX-.119])
+  rod("Rohová lavica · oceľová podpera operadla","frame",[x,.386,benchCornerZ+.085],
+    [x,.621,benchCornerZ+benchBackOffset(.621)+.024],.012,"fixed",8);
+for(const z of [benchCornerZ+.143,benchZ1-.077])
+  rod("Rohová lavica · oceľová podpera operadla","frame",[benchCornerX-.085,.386,z],
+    [benchCornerX-benchBackOffset(.621)-.024,.621,z],.012,"fixed",8);
+mesh("Rohová lavica · drevené operadlo pri kachliach","kitchenOak","fixed",
+  [benchBackBottom,benchHeight].flatMap(y=>{
+    const rear=benchBackOffset(y), face=rear+benchBackThickness;
+    return [[benchX0,y,benchCornerZ+rear],[benchCornerX-rear,y,benchCornerZ+rear],
+      [benchCornerX-face,y,benchCornerZ+face],[benchX0,y,benchCornerZ+face]];
+  }),boxFaces);
+mesh("Rohová lavica · drevené operadlo pri okne","kitchenOak","fixed",
+  [benchBackBottom,benchHeight].flatMap(y=>{
+    const rear=benchBackOffset(y), face=rear+benchBackThickness;
+    return [[benchCornerX-face,y,benchCornerZ+face],[benchCornerX-rear,y,benchCornerZ+rear],
+      [benchCornerX-rear,y,benchZ1],[benchCornerX-face,y,benchZ1]];
+  }),boxFaces);
+const shortPadX0=benchX0+.022, shortPadX1=benchCornerX-.105;
+const longPadZ0=benchCornerZ+.105, longPadZ1=benchZ1-.024;
+roundedFixture("Rohová lavica · čalúnené operadlo pri kachliach","benchUpholstery",[
+  [shortPadX0+.009,shortPadX1-.009,benchCornerZ+.029,benchCornerZ+.061,.615,.013],
+  [shortPadX0,shortPadX1,benchCornerZ+.027,benchCornerZ+.068,.628,.018],
+  [shortPadX0,shortPadX1,benchCornerZ+.027,benchCornerZ+.068,.834,.018],
+  [shortPadX0+.009,shortPadX1-.009,benchCornerZ+.029,benchCornerZ+.061,.847,.013]
+],([x,y,z])=>[x,y,z+benchBackOffset(y)]);
+roundedFixture("Rohová lavica · čalúnené operadlo pri okne","benchUpholstery",[
+  [benchCornerX-.061,benchCornerX-.029,longPadZ0+.009,longPadZ1-.009,.615,.013],
+  [benchCornerX-.068,benchCornerX-.027,longPadZ0,longPadZ1,.628,.018],
+  [benchCornerX-.068,benchCornerX-.027,longPadZ0,longPadZ1,.834,.018],
+  [benchCornerX-.061,benchCornerX-.029,longPadZ0+.009,longPadZ1-.009,.847,.013]
+],([x,y,z])=>[x-benchBackOffset(y),y,z]);
+coll(benchX0,benchCornerX,benchCornerZ,benchInnerZ);
+coll(benchInnerX,benchCornerX,benchInnerZ,benchZ1);
+
+// Izba: čelo pri ľavej stene a obrazovka oproti v osi postele.
+const bedX=.410, bedLength=2.09, bedZ=3.69;
+const headboardWidth=1.30, headboardHeight=1.115, headboardDepth=.09;
+const bedFoot=bedX+bedLength, bedZ0=bedZ-headboardWidth/2, bedZ1=bedZ+headboardWidth/2;
+const mattressLength=2, mattressWidth=1.20, mattressStart=bedFoot-mattressLength;
+roundedFixture("Posteľ · čalúnené čelo","bedUpholstery",[
+  [bedX+.008,bedX+headboardDepth-.008,bedZ0+.010,bedZ1-.010,.020,.028],
+  [bedX,bedX+headboardDepth,bedZ0,bedZ1,.046,.039],
+  [bedX,bedX+headboardDepth,bedZ0,bedZ1,headboardHeight-.021,.039],
+  [bedX+.008,bedX+headboardDepth-.008,bedZ0+.010,bedZ1-.010,headboardHeight,.031]
+]);
+for(const f of [-.30,-.10,.10,.30]){
+  const z=bedZ+f*headboardWidth;
+  box("Posteľ · zvislý šev čela","bedSeam",bedX+headboardDepth+.001,.908,z,.003,.352,.0035);
+}
+const mattressZ0=bedZ-mattressWidth/2, mattressZ1=bedZ+mattressWidth/2;
+roundedFixture("Posteľ · spodný čalúnený rám","bedUpholstery",[
+  [mattressStart+.010,bedFoot-.013,mattressZ0+.015,mattressZ1-.015,.065,.030],
+  [mattressStart,bedFoot,mattressZ0+.012,mattressZ1-.012,.086,.038],
+  [mattressStart,bedFoot,mattressZ0+.012,mattressZ1-.012,.234,.038],
+  [mattressStart+.010,bedFoot-.013,mattressZ0+.015,mattressZ1-.015,.252,.030]
+]);
+for(const x of [bedX+.17,bedFoot-.135]){
+  for(const z of [bedZ0+.118,bedZ1-.118])
+    oval("Posteľ · kovová noha","silver",x,.038,z,.026,.026,.076,"fixed",18);
+}
+function bedLayer(name,mat,bottom,top,radius){
+  const bevel=radius*.35;
+  roundedFixture(name,mat,[
+    [mattressStart+bevel,bedFoot-bevel,mattressZ0+bevel,mattressZ1-bevel,bottom,radius*.75],
+    [mattressStart,bedFoot,mattressZ0,mattressZ1,bottom+bevel,radius],
+    [mattressStart,bedFoot,mattressZ0,mattressZ1,top-bevel,radius],
+    [mattressStart+bevel,bedFoot-bevel,mattressZ0+bevel,mattressZ1-bevel,top,radius*.75]
+  ]);
+}
+bedLayer("Posteľ · čalúnené lôžko","bedUpholstery",.252,.398,.035);
+bedLayer("Posteľ · matrac s čalúneným bokom","bedUpholstery",.398,.574,.046);
+bedLayer("Posteľ · svetlý vrchný matrac","bedTopper",.574,.620,.024);
+for(const [label,z,w,h] of [["väčší",bedZ-.235,.46,.154],["menší",bedZ+.248,.39,.125]]){
+  const x=mattressStart+.238;
+  roundedFixture("Posteľ · "+label+" vankúš","bedUpholstery",[
+    [x-.168,x+.179,z-w/2+.018,z+w/2-.018,.620,.058],
+    [x-.187,x+.195,z-w/2,z+w/2,.650,.078],
+    [x-.171,x+.177,z-w/2+.018,z+w/2-.018,.620+h-.023,.080],
+    [x-.119,x+.140,z-w/2+.051,z+w/2-.051,.620+h,.060]
+  ],([px,y,pz])=>[px,y+Math.max(0,x-px)*.36,pz]);
+}
+box("Posteľ · úchyt pri nohách","bedSeam",bedFoot-.006,.478,bedZ,.012,.173,.32);
+coll(bedX,bedFoot,bedZ0,bedZ1);
+
+prism("Korkový pás na čelnej stene izby","wallCork","fixed",
+  inX0+.003,bedWall-.003,inZ1-.004,inZ1,.068,headboardHeight);
+
+const tvWidth=1.224, tvHeight=.708, tvDepth=.0695;
+const tvX=bedWall-.132, tvY=1.42, eyeX=.960, eyeY=1.05;
+const tvTilt=Math.atan2(tvY-eyeY,tvX-eyeX);
+function tvPart(name,mat,dx,dy,dz,xShift=0,yShift=0,zShift=0){
+  const c=Math.cos(tvTilt),s=Math.sin(tvTilt);
+  const points=[-dy/2,dy/2].flatMap(y=>[
+    [-dx/2,-dz/2],[dx/2,-dz/2],[dx/2,dz/2],[-dx/2,dz/2]
+  ].map(([x,z])=>[
+    tvX+(x+xShift)*c-(y+yShift)*s,
+    tvY+(x+xShift)*s+(y+yShift)*c,
+    bedZ+z+zShift
+  ]));
+  mesh(name,mat,"fixed",points,boxFaces);
+}
+box("Televízor · držiak na stene","steel",bedWall-.010,tvY,bedZ,.020,.291,.354);
+box("Televízor · rameno držiaka","steel",(bedWall+tvX+.032)/2,tvY,bedZ,bedWall-tvX-.032,.082,.204);
+tvPart("Televízor · kryt TCL 55T8D","black",tvDepth-.003,tvHeight,tvWidth,.0015);
+tvPart("Televízor · obrazovka","tvPanel",.003,tvHeight-.020,tvWidth-.014,-tvDepth/2+.0015,.002);
+tvPart("Televízor · kontrolka","screen",.001,.002,.007,-tvDepth/2+.002,-tvHeight/2+.005,.45);
+
+// Kúpeľňa: sprcha, závesné WC a umývadlo na spoločnej rovnej stene.
+const mosaicFace=bathWall-mosaicDepth;
+prism("Pás mozaiky pri WC a umývadle","blue","bathwall",
+  bathWall-mosaicDepth,bathWall,bathInner,showerStart,backsplashBottom,backsplashTop);
+prism("Pás mozaiky ku dverám","blue","bathwall",
+  bathDoor.end,bathWall-mosaicDepth,bathInner,bathInner+mosaicDepth,backsplashBottom,backsplashTop);
+for(const [z0,z1,y0,y1] of [
+  [showerStart,showerPocket.start,.004,showerTop],
+  [showerPocket.end,inZ1,.004,showerTop],
+  [showerPocket.start,showerPocket.end,.004,showerPocket.bottom],
+  [showerPocket.start,showerPocket.end,showerPocket.top,showerTop]
+]){
+  prism("Modrá mozaika na bočnej stene sprchy","blue","bathwall",mosaicFace,bathWall,z0,z1,y0,y1);
+}
+prism("Zrkadlo na zadnej stene sprchy","bathMirror","bathwall",
+  3.453,bathWall-.011,inZ1-.012,inZ1,.091,showerTop);
+box("Sprchová vanička","ceramic",showerX,.042,showerZ,.87,.081,.872);
+box("Dno sprchovej vaničky","basin",showerX,.086,showerZ,.803,.011,.806);
+oval("Odtok sprchy","steel",4.165,.094,4.247,.034,.034,.009);
+for(const [x,z] of [[3.46,3.542],[4.312,3.542],[3.46,4.406]])box("Profil sprchovej zásteny","steel",x,1.067,z,.028,1.96,.028);
+box("Pevné sklo sprchy","showerglass",3.46,1.067,3.973,.01,1.92,.847);
+box("Sprchové dvere","showerglass",3.887,1.067,3.542,.827,1.92,.010);
+box("Horný profil","steel",3.892,showerRailY,3.54,.889,showerRailHeight,.022);
+box("Spodný profil","steel",3.892,.11,3.54,.889,.022,.022);
+for(const [y,height] of [[.11,.026],[showerRailY,showerRailHeight]])
+  box("Bočný vodorovný profil sprchy","steel",3.46,y,3.974,.022,height,.864);
+rod("Úchytka sprchy","steel",[4.10,.92,3.512],[4.10,1.10,3.512],.013);
+function lineBathPocket(label,pocket,front,mat,lining,sillRise=0){
+  const {start,end,bottom,top,recess}=pocket;
+  const rear=bathWall+recess;
+  prism(label+" · zadná plocha",mat,"bathwall",rear-lining,rear,start,end,bottom,top);
+  prism(label+" · ľavé ostenie",mat,"bathwall",front,rear-lining,end-lining,end,bottom,top);
+  prism(label+" · pravé ostenie",mat,"bathwall",front,rear-lining,start,start+lining,bottom,top);
+  prism(label+" · strop",mat,"bathwall",front,rear-lining,start+lining,end-lining,top-lining,top);
+  if(sillRise){
+    const sill=x=>bottom+lining+sillRise*(x-front)/(rear-lining-front);
+    prism(label+" · spádované dno",mat,"bathwall",front,rear-lining,start+lining,end-lining,bottom,sill);
+  }
+  return {front,rear:rear-lining,left:start+lining,right:end-lining,bottom,top:top-lining};
+}
+
+const showerNiche=lineBathPocket("Sprchová nika",showerPocket,mosaicFace,"blue",showerLining,showerSillRise);
+const rackFront=showerNiche.front+.012, rackBack=showerNiche.rear-.012;
+const rackLeft=showerNiche.left+.021, rackRight=showerNiche.right-.021;
+const rackWidth=rackRight-rackLeft;
+const rackWire=(name,a,b,r=.0024)=>rod(name,"silver",a,b,r,"bathwall",8);
+for(const z of [rackLeft+.038,rackRight-.038]){
+  rackWire("Košíky · závesná tyčka",[rackBack,1.207,z],[rackBack,1.565,z],.004);
+  rackWire("Košíky · uchytenie do niky",[rackBack,1.555,z],[showerNiche.rear+.001,1.555,z],.006);
+}
+for(const y of [1.218,1.414]){
+  for(const h of [y,y+.051]){
+    rackWire("Košík · predná hrana",[rackFront,h,rackLeft],[rackFront,h,rackRight],.003);
+    rackWire("Košík · zadná hrana",[rackBack,h,rackLeft],[rackBack,h,rackRight],.003);
+    for(const z of [rackLeft,rackRight])
+      rackWire("Košík · bočná hrana",[rackFront,h,z],[rackBack,h,z],.003);
+  }
+  for(let i=0;i<=10;i++){
+    const z=rackLeft+rackWidth*i/10;
+    rackWire("Košík · drôtené dno",[rackFront,y,z],[rackBack,y,z]);
+    for(const x of [rackFront,rackBack])
+      rackWire("Košík · zvislý drôt",[x,y,z],[x,y+.051,z]);
+  }
+  for(const z of [rackLeft,rackRight]){
+    const midX=(rackFront+rackBack)/2;
+    rackWire("Košík · bočný drôt",[midX,y,z],[midX,y+.051,z]);
+  }
+}
+
+const showerControlZ=3.97;
+rod("Sprchová tyč","black",[4.245,1.04,showerControlZ],[4.245,2.15,showerControlZ],.012);
+rod("Uchytenie sprchovej tyče","black",[bathWall-.011,1.23,showerControlZ],[4.245,1.23,showerControlZ],.022);
+rod("Horné rameno sprchy","black",[4.295,2.15,showerControlZ],[3.982,2.15,showerControlZ],.016);
+box("Hlavica sprchy","black",3.986,2.129,showerControlZ,.221,.025,.219);
+rod("Batéria sprchy","black",[4.254,1.04,3.84],[4.254,1.04,4.10],.024);
+furniture(showerX,showerZ,.87,.86);
+box("Platňa splachovania","ceramic",4.297,1.105,toiletZ,.018,.142,.218);
+for(const [z,w] of [[3.050,.083],[3.129,.061]])
+  box("Tlačidlo dvojitého splachovania","silver",4.285,1.105,z,.009,.086,w);
+const liftToilet=([x,y,z])=>[x,y+.15,z];
+roundedFixture("Závesné WC · keramická misa","ceramic",[
+  [3.826,4.291,2.942,3.224,.147,.085],[3.794,4.305,2.922,3.244,.184,.106],
+  [3.757,4.306,2.898,3.268,.383,.126],[3.757,4.306,2.898,3.268,.412,.126]
+],liftToilet);
+roundedFixture("Závesné WC · sedadlo","ivory",[
+  [3.759,4.296,2.900,3.266,.417,.121],[3.759,4.296,2.900,3.266,.430,.121]
+],liftToilet);
+roundedFixture("Závesné WC · poklop","ceramic",[
+  [3.758,4.296,2.899,3.267,.434,.123],[3.766,4.288,2.906,3.260,.453,.119]
+],liftToilet);
+coll(3.757,4.307,2.898,3.268);
+const toiletNiche=lineBathPocket("Nika nad WC",toiletPocket,bathWall,"ivory",.012);
+for(const [name,y] of [
+  ["Spodná doska",toiletNiche.bottom],
+  ["Stredná polica",(toiletNiche.bottom+toiletNiche.top)/2-.010]
+]){
+  prism("Nika nad WC · "+name,"kitchenOak","bathwall",
+    toiletNiche.front+.003,toiletNiche.rear,toiletNiche.left,toiletNiche.right,y,y+.020);
+}
+for(const x of [3.927,4.283]){
+  for(const z of [basinZ-.283,basinZ+.283])
+    box("Noha umývadlového stolíka","black",x,.402,z,.024,.794,.024);
+  for(const y of [.096,.474,.788])
+    box("Priečnik umývadlového stolíka","black",x,y,basinZ,.024,.024,.566);
+}
+for(const z of [basinZ-.283,basinZ+.283]){
+  for(const y of [.096,.474,.788])
+    box("Bočný rám umývadlového stolíka","black",4.105,y,z,.356,.024,.024);
+}
+box("Biela zásuvka pod umývadlom","ivory",4.11,.710,basinZ,.338,.132,.545);
+box("Dolná biela zásuvka","ivory",4.11,.238,basinZ,.342,.258,.545);
+box("Horná plocha spodnej zásuvky","ceramic",4.11,.375,basinZ,.342,.022,.545);
+roundedFixture("Umývadlo · keramická doska a misa","ceramic",[
+  [3.911,4.308,1.934,2.544,.800,.018],[3.905,4.309,1.933,2.545,.860,.019],
+  [3.947,4.230,1.997,2.481,.860,.064],[4.005,4.180,2.045,2.433,.799,.059],
+  [4.045,4.152,2.087,2.391,.774,.042]
+]);
+oval("Výpusť umývadla","silver",4.104,.776,basinZ,.023,.024,.008);
+rod("Čierna batéria umývadla","black",[4.273,.86,basinZ],[4.263,1.004,basinZ],.015);
+rod("Výtok batérie","black",[4.267,.998,basinZ],[4.164,.991,basinZ],.014);
+const mirrorHeight=mirrorTop-backsplashTop, mirrorY=(mirrorTop+backsplashTop)/2;
+const mirrorNiche=lineBathPocket("Zrkadlová skrinka",mirrorPocket,bathWall+.003,"ivory",.014);
+for(const y of [mirrorNiche.bottom,1.597,1.799]){
+  prism("Zrkadlová skrinka · polica","ivory","bathwall",mirrorNiche.front+.009,mirrorNiche.rear,
+    mirrorNiche.left,mirrorNiche.right,y,y+.014);
+}
+const mirrorGroup="door:zrkadlo";
+doors.push({id:"zrkadlo",x:bathWall,z:basinZ-mirrorWidth/2,closed:pi/2,angle:pi/2,width:mirrorWidth,furniture:true});
+box("Zrkadlo · rám","frame",mirrorWidth/2,mirrorY,.006,mirrorWidth,mirrorHeight,.016,mirrorGroup);
+box("Zrkadlo","bathMirror",mirrorWidth/2,mirrorY,.016,.500,mirrorHeight-.032,.006,mirrorGroup);
+for(const y of [1.49,1.90]){
+  box("Zrkadlová skrinka · pánt","silver",bathWall+.018,y,mirrorNiche.left+.004,.026,.038,.014,"bathwall");
+}
+const heaterLift=slope(bathWall)-.075-2.342;
+roundedFixture("Vodorovný ohrievač vody","ceramic",[
+  [1.913,2.324,1.841,2.697,0,.047],[1.895,2.342,1.822,2.715,.046,.064],
+  [1.903,2.334,1.835,2.702,.213,.057],[1.923,2.314,1.853,2.684,.238,.050]
+],([height,depth,z])=>[bathWall-depth,height+heaterLift,z]);
+box("Ovládač ohrievača vody","screen",4.074,2.117+heaterLift,2.572,.009,.037,.071);
+coll(3.903,4.309,1.933,2.545);
+
+const hallLampX=3.64,hallLampZ=1.02,bathLampX=3.49,bathLampZ=3.07;
+for(const [x,z,pitched] of [[1.79,2.49,false],[hallLampX,hallLampZ,true],[bathLampX,bathLampZ,true],[5.53,2.425,true],[7.58,2.687,true]]){
+  const tilt=pitched?-roofPitch:0;
+  const y=pitched?slope(x)-.017/Math.cos(tilt):flatCeiling-.013;
+  oval("Stropné svietidlo","ivory",x,y,z,.115,.115,.034,"roof",24,1,tilt);
+  oval("Difúzor","light",x+.022*Math.sin(tilt),y-.022*Math.cos(tilt),z,.095,.095,.014,"roof",24,1,tilt);
+}
+const spots = [
+  {id:"zadverie",name:"Zádverie",number:"1.01",area:"2,44",x:3.35,z:1.23,yaw:.33,pitch:-.06},
+  {id:"kupelna",name:"Kúpeľňa",number:"1.02",area:"4,16",x:2.88,z:3.48,yaw:-.14,pitch:-.16},
+  {id:"izba",name:"Izba",number:"1.03",area:"8,88",x:2.18,z:1.41,yaw:1.92,pitch:-.18},
+  {id:"kuchyna",name:"Kuchyňa a obývanie",number:"1.04",area:"15,40",x:6.48,z:1.68,yaw:1.57,pitch:-.12},
+  {id:"terasa",name:"Terasa",number:"1.05",area:"5,74",x:3.95,z:-.61,yaw:1.29,pitch:-.05}
+];
+// Plot axes follow the displayed plan: the room is left, the balcony is in front.
+const siteLatitude=49.33, southOffset=10.5*pi/180;
+const solarNoon=[["winter","Zima",-23.44],["equinox","Jar / jeseň",0],["summer","Leto",23.44]]
+  .map(([id,label,declination])=>{
+    const elevation=90-siteLatitude+declination, angle=elevation*pi/180;
+    return {id,label,elevation,direction:[Math.cos(angle)*Math.cos(southOffset),Math.sin(angle),-Math.cos(angle)*Math.sin(southOffset)]};
+  });
+const scene={
+  materials,
+  meshes:meshes.map(o=>({...o,points:o.points.map(([x,y,z])=>[x,y,-z]),faces:o.faces.map(face=>face.slice().reverse())})),
+  barriers:barriers.map(([lx,hx,lz,hz])=>[lx,hx,-hz,-lz]),
+  doors:doors.map(d=>({...d,z:-d.z,closed:-d.closed,angle:-d.angle})),
+  spots:spots.map(s=>({...s,z:-s.z,yaw:-s.yaw})),
+  hallLight:[hallLampX,slope(hallLampX)-.054,-hallLampZ],
+  bathLight:[bathLampX,slope(bathLampX)-.054,-bathLampZ],
+  atticObstacle:[atticX-.275,atticX+.275,-ladderZ(1.82)-.11,-footZ+.10],
+  atticView:{x:1.00,y:3.04,z:-3.54,yaw:1.50,pitch:-.19},
+  solarNoon,
+  layout:{length:exteriorX,width:exteriorZ,terrace:[.155,5.655,1.045],stair:[stairStart,stairEnd,4.345]}
+};
+if(typeof module!=="undefined")module.exports=scene;
+
+function previewMaterials(source){
+  const colors={
+    ground:[.52,.59,.46], clad:[.72,.57,.43], pergolaWood:[.72,.59,.46],
+    balconyWood:[.64,.46,.32], concrete:[.65,.65,.62],
+    oak:[.76,.59,.43], pvCell:[.15,.22,.30], pvGrid:[.27,.34,.41]
+  };
+  return Object.fromEntries(Object.entries(source).map(([id,material])=>[
+    id,{...material,color:colors[id]??material.color}
+  ]));
+}
+
+function createSoftwareRenderer(canvas, {materials,meshes,doors}, {visible,clip,doorPose}) {
+  const context=canvas.getContext("2d",{alpha:false});
+  const palette=previewMaterials(materials);
+  let frame=null, pixels=null, depth=null;
+  const doorByGroup=new Map(doors.flatMap(door=>[["door:"+door.id,door],["doorCut:"+door.id,door]]));
+  const objects=meshes.map(object=>{
+    const triangles=[];
+    for(const [a,...ring] of object.faces)for(let i=0;i<ring.length-1;i++){
+      const tri=[a,ring[i],ring[i+1]];
+      const [p,q,r]=tri.map(index=>object.points[index]);
+      const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx, mag=Math.hypot(nx,ny,nz);
+      if(mag>1e-9)triangles.push([tri,[nx/mag,ny/mag,nz/mag]]);
+    }
+    const axes=[0,1,2].map(axis=>object.points.map(point=>point[axis]));
+    const center=axes.map(values=>(Math.min(...values)+Math.max(...values))*.5);
+    const radius=Math.max(...object.points.map(([x,y,z])=>Math.hypot(x-center[0],y-center[1],z-center[2])));
+    return {object,triangles,mat:palette[object.mat],door:doorByGroup.get(object.group),center,radius};
+  }).sort((a,b)=>b.mat.opacity-a.mat.opacity);
+  function plane(points, dist) {
+    const kept=[];
+    let before=points[points.length-1], db=dist(before);
+    for(const point of points){
+      const d=dist(point);
+      if((db>=0)!==(d>=0)){
+        const f=db/(db-d);
+        kept.push(before.map((c,i)=>c+(point[i]-c)*f));
+      }
+      if(d>=0)kept.push(point);
+      before=point;db=d;
+    }
+    return kept;
+  }
+  const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+  const unit=n=>n-Math.floor(n);
+  const clamp01=n=>Math.max(0,Math.min(n,1));
+  const sunSize=896, sunDepth=new Float32Array(sunSize*sunSize);
+  const boardTint=Float32Array.from({length:256},(_,i)=>.94+unit(Math.sin(i*2.7123)*126.77)*.14);
+  const tileTint=Float32Array.from({length:4096},(_,i)=>unit(Math.sin((i&63)*1.625+(i>>6)*2.418)*27.72));
+  const grainTint=Float32Array.from({length:256},(_,i)=>Math.sin(i*Math.PI/128));
+  const byte=n=>Math.max(0,Math.min(255,Math.round(n)));
+  const pack=(r,g,b)=>((255<<24)|(b<<16)|(g<<8)|r)>>>0;
+  const shades=new Uint32Array(128), baseColors=new Map();
+  let lastSun,lastExterior,sunDirty=true;
+  function lightProject(m,x,y,z){
+    return [
+      (1+m[0]*x+m[4]*y+m[8]*z+m[12])*sunSize*.5,
+      (1-m[1]*x-m[5]*y-m[9]*z-m[13])*sunSize*.5,
+      m[2]*x+m[6]*y+m[10]*z+m[14]
+    ];
+  }
+  function updateSunDepth(matrix,exterior){
+    sunDepth.fill(Infinity);
+    for(const {object,triangles,mat,door} of objects){
+      if(mat.opacity<1||object.group==="ground"||(!exterior&&(object.group==="roof"||clip(object.group)<2))||!visible(object.group))continue;
+      const pose=door?doorPose(door):0,c=Math.cos(pose),s=Math.sin(pose);
+      const points=object.points.map(([x,y,z])=>lightProject(matrix,
+        door?c*x-s*z+door.x:x,y,door?s*x+c*z+door.z:z));
+      for(const [[i,j,k]] of triangles){
+        const a=points[i],b=points[j],c=points[k], area=edge(a,b,c[0],c[1]);
+        if(Math.abs(area)<.00001)continue;
+        const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(sunSize-1,Math.ceil(Math.max(a[0],b[0],c[0])));
+        const y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(sunSize-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+        const du=(b[1]-c[1])/area,dv=(c[1]-a[1])/area;
+        for(let y=y0;y<=y1;y++){
+          let u=edge(b,c,x0+.5,y+.5)/area,v=edge(c,a,x0+.5,y+.5)/area;
+          for(let x=x0;x<=x1;x++,u+=du,v+=dv){
+            const w=1-u-v;
+            if(u<0||v<0||w<0)continue;
+            const idx=y*sunSize+x,z=u*a[2]+v*b[2]+w*c[2];
+            if(z<sunDepth[idx])sunDepth[idx]=z;
+          }
+        }
+      }
+    }
+  }
+  return function draw({width,height,view,sky,sun,lightMatrix,exterior,shadowChanged,pixelWorld,moving}){
+    sunDirty||=shadowChanged;
+    const showShadows=exterior||!moving;
+    if(showShadows&&sunDirty){updateSunDepth(lightMatrix,exterior);sunDirty=false;}
+    if(frame?.width!==width||frame?.height!==height){
+      frame=context.createImageData(width,height);
+      depth=new Float32Array(width*height);
+      pixels=new Uint32Array(frame.data.buffer);
+    }
+    if(exterior){
+      for(let y=0;y<height;y++){
+        const t=y/height;
+        pixels.fill(pack(byte(185+43*t),byte(211+24*t),byte(227+13*t)),y*width,(y+1)*width);
+      }
+    }else pixels.fill(pack(...sky.map(c=>byte(c*255))));
+    depth.fill(0);
+    const project=([x,y,z,w,worldX,worldY,worldZ])=>{
+      const q=1/w;
+      return [(x*q+1)*width*.5,(1-y*q)*height*.5,q,worldX*q,worldY*q,worldZ*q,2-z*q];
+    };
+    if(sun!==lastSun||exterior!==lastExterior){
+      baseColors.clear();
+      lastSun=sun;
+      lastExterior=exterior;
+    }
+    function fill(a,b,c,mat,normal){
+      const area=edge(a,b,c[0],c[1]);
+      if(area>=-.001)return;
+      const [top,middle,bottom]=[a,b,c].sort((p,q)=>p[1]-q[1]);
+      const y0=Math.max(0,Math.ceil(top[1]-.5)),y1=Math.min(height-1,Math.floor(bottom[1]-.5));
+      if(y0>y1)return;
+      const [nx,ny,nz]=normal;
+      const ambient=.61+.22*Math.max(ny,0)+.19*Math.max(-.55*nx+.45*ny-.65*nz,0);
+      const direct=(exterior?.41:.23)*Math.max(sun[0]*nx+sun[1]*ny+sun[2]*nz,0);
+      const light=mat.kind===10?1:ambient+direct;
+      const tag=(Math.round(light*96)<<7)+Math.round(direct*96);
+      let matColors=baseColors.get(mat);
+      if(!matColors){matColors=new Map();baseColors.set(mat,matColors);}
+      let tint=matColors.get(tag);
+      if(!tint){
+        const rgb=mat.color.map((value,i)=>value*255*(light+direct*[.06,.018,-.052][i]));
+        tint={rgb,flat:pack(...rgb.map(byte)),ramp:null};
+        matColors.set(tag,tint);
+      }
+      const {rgb,flat}=tint;
+      const kind=mat.kind;
+      const pattern=(kind>=2&&kind<=8||kind===11)&&(!moving||kind===2||kind===4||kind===7);
+      const shadowed=showShadows&&direct>.016&&mat.kind!==10&&(exterior||ny>.45);
+      const walkShade=!exterior&&pattern&&Math.abs(ny)<.4;
+      if((pattern||shadowed||walkShade)&&!tint.ramp){
+        tint.ramp=shades.map((_,i)=>pack(byte(rgb[0]*i/100),byte(rgb[1]*i/100),byte(rgb[2]*i/100)));
+      }
+      const depthDX=(b[1]-c[1])/area, depthDY=(c[1]-a[1])/area;
+      const depthStep=depthDX*(a[6]-c[6])+depthDY*(b[6]-c[6]);
+      const acrossFloor=Math.abs(ny)>.65,useX=acrossFloor||Math.abs(nz)>.5;
+      const sp=useX?3:5, hp=acrossFloor?5:4;
+      const longSlope=(bottom[0]-top[0])/(bottom[1]-top[1]);
+      const lowSlope=(middle[0]-top[0])/(middle[1]-top[1]||1);
+      const highSlope=(bottom[0]-middle[0])/(bottom[1]-middle[1]||1);
+      for(let y=y0;y<=y1;y++){
+        const py=y+.5;
+        const A=top[0]+(py-top[1])*longSlope;
+        const B=py<middle[1]?top[0]+(py-top[1])*lowSlope:middle[0]+(py-middle[1])*highSlope;
+        const x0=Math.max(0,Math.ceil(Math.min(A,B)-.5)),x1=Math.min(width-1,Math.floor(Math.max(A,B)-.5));
+        if(x0>x1)continue;
+        let u=edge(b,c,x0+.5,py)/area,v=edge(c,a,x0+.5,py)/area,index=y*width+x0;
+        let fragmentDepth=c[6]+u*(a[6]-c[6])+v*(b[6]-c[6]);
+        for(let x=x0;x<=x1;x++,u+=depthDX,v+=depthDY,fragmentDepth+=depthStep,index++){
+          if(fragmentDepth<=depth[index])continue;
+          if(mat.opacity<1){
+            const previous=pixels[index], alpha=mat.opacity;
+            pixels[index]=pack(byte((previous&255)*(1-alpha)+rgb[0]*alpha),byte(((previous>>>8)&255)*(1-alpha)+rgb[1]*alpha),byte(((previous>>>16)&255)*(1-alpha)+rgb[2]*alpha));
+            continue;
+          }
+          depth[index]=fragmentDepth;
+          if(!pattern&&!shadowed&&!walkShade) {pixels[index]=flat;continue;}
+          const t=1-u-v;
+          const q=u*a[2]+v*b[2]+t*c[2];
+          const inv=1/q, footprint=pixelWorld*inv;
+          const s=(u*a[sp]+v*b[sp]+t*c[sp])*inv, h=(u*a[hp]+v*b[hp]+t*c[hp])*inv;
+          let shade=1;
+          if(kind===2||kind===4){
+            const board=h/(kind===4?.126:.173);
+            const row=Math.floor(board), distance=unit(board);
+            const grain=boardTint[row&255]+.028*grainTint[(s*175+distance*860)&255];
+            const joint=Math.min(distance,1-distance);
+            const end=unit(s/1.24+row*.583);
+            const seam=kind===2?Math.min(joint*24,Math.min(end,1-end)*86):joint*24;
+            shade=grain*(.83+.17*Math.min(seam,1));
+          }else if(pattern&&kind===3){
+            const grain=(h*240+s*11+9*grainTint[(s*31+h*13)&255])&255;
+            shade=1+(.044*grainTint[grain]+.022*grainTint[(grain*7)&255])*(1-clamp01(footprint*155));
+          }else if(pattern&&kind>=5&&kind<=7){
+            const size=kind===7?.038:.40;
+            const tx=s/(kind===6?.5:size), ty=h/(kind===6?.333:size), m=Math.floor(tx),n=Math.floor(ty);
+            const rx=tx-m,ry=ty-n;
+            const grout=kind===7?.045:.012, spread=Math.max(.009,footprint/size);
+            const seam=clamp01((Math.min(rx,1-rx,ry,1-ry)-grout)/spread+.5);
+            const body=.92+tileTint[(m&63)+64*(n&63)]*(kind===7?.20:.085);
+            shade=1+(.74+(body-.74)*seam-1)*(1-clamp01((spread-.20)*1.6));
+          }else if(pattern&&kind===11){
+            const grain=tileTint[(Math.floor(s*215)&63)+64*(Math.floor(h*215)&63)];
+            const fleck=tileTint[(Math.floor(s*64+17)&63)+64*(Math.floor(h*64+11)&63)];
+            shade=1+(.22*(grain-.5)*(1-clamp01(footprint*215))+.12*(fleck-.5))*(1-clamp01(footprint*64));
+          }else if(pattern&&kind===8){
+            shade=.985+.038*tileTint[(Math.floor(s*112)&63)+64*(Math.floor(h*112)&63)]*(1-clamp01(footprint*110));
+          }
+          if(walkShade&&h<.42)shade*=.91+.09*clamp01(h/.42);
+          if(shadowed){
+            const worldX=(u*a[3]+v*b[3]+t*c[3])*inv;
+            const worldY=(u*a[4]+v*b[4]+t*c[4])*inv;
+            const worldZ=(u*a[5]+v*b[5]+t*c[5])*inv;
+            const m=lightMatrix;
+            const sx=(1+m[0]*worldX+m[4]*worldY+m[8]*worldZ+m[12])*sunSize*.5-.5;
+            const sy=(1-m[1]*worldX-m[5]*worldY-m[9]*worldZ-m[13])*sunSize*.5-.5;
+            const ix=Math.floor(sx),iy=Math.floor(sy);
+            if(ix>=0&&ix<sunSize-1&&iy>=0&&iy<sunSize-1){
+              const sz=m[2]*worldX+m[6]*worldY+m[10]*worldZ+m[14]-.0017;
+              const base=iy*sunSize+ix,fx=sx-ix,fy=sy-iy;
+              const top=(1-fx)*(sz>sunDepth[base])+fx*(sz>sunDepth[base+1]);
+              const bottom=(1-fx)*(sz>sunDepth[base+sunSize])+fx*(sz>sunDepth[base+sunSize+1]);
+              shade*=1-(top*(1-fy)+bottom*fy)*(exterior?.88:.72)*direct/light;
+            }
+          }
+          pixels[index]=tint.ramp[Math.max(0,Math.min(127,(shade*100+.5)|0))];
+        }
+      }
+    }
+    const planes=[0,1,2].flatMap(axis=>[-1,1].map(sign=>{
+      const [x,y,z,w]=[0,4,8,12].map(i=>view[i+3]+sign*view[i+axis]);
+      return [x,y,z,w,Math.hypot(x,y,z)];
+    }));
+    const queue=[];
+    for(const entry of objects){
+      if(!visible(entry.object.group))continue;
+      const [x,y,z]=entry.center;
+      if(!entry.door&&planes.some(([a,b,c,d,n])=>a*x+b*y+c*z+d < -n*entry.radius))continue;
+      queue.push({entry,distance:view[2]*x+view[6]*y+view[10]*z+(entry.door?view[2]*entry.door.x+view[10]*entry.door.z:0)});
+    }
+    queue.sort((a,b)=>b.entry.mat.opacity-a.entry.mat.opacity||(a.entry.mat.opacity===1?1:-1)*(a.distance-b.distance));
+    for(const {entry:{object,triangles,mat,door}} of queue){
+      const maxY=clip(object.group), pose=door?doorPose(door):0, c=Math.cos(pose), s=Math.sin(pose);
+      const points=object.points.map(([a,y,b])=>{
+        const x=door?c*a-s*b+door.x:a,z=door?s*a+c*b+door.z:b;
+        return [
+          view[0]*x+view[4]*y+view[8]*z+view[12],
+          view[1]*x+view[5]*y+view[9]*z+view[13],
+          view[2]*x+view[6]*y+view[10]*z+view[14],
+          view[3]*x+view[7]*y+view[11]*z+view[15],
+          x,y,z
+        ];
+      });
+      for(const [ids,n] of triangles){
+        let tri=ids.map(index=>points[index]);
+        if(tri.some(p=>p[5]>maxY))tri=plane(tri,p=>maxY-p[5]);
+        if(tri.some(p=>p[3]<.025))tri=plane(tri,p=>p[3]-.025);
+        if(tri.length<3)continue;
+        if(tri.every(p=>p[0]<-p[3])||tri.every(p=>p[0]>p[3])||tri.every(p=>p[1]<-p[3])||tri.every(p=>p[1]>p[3]))continue;
+        const projected=tri.map(project);
+        const normal=door?[c*n[0]-s*n[2],n[1],s*n[0]+c*n[2]]:n;
+        for(let i=1;i<projected.length-1;i++)fill(projected[0],projected[i],projected[i+1],mat,normal);
+      }
+    }
+    context.putImageData(frame,0,0);
+  };
+}
+
+(() => {
+  "use strict";
+  const {materials,meshes,barriers,doors,spots,layout,solarNoon}=scene;
+  let canvas=document.querySelector("#view");
+  const rad=Math.PI/180, clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+  const vsub=(a,b)=>a.map((v,i)=>v-b[i]);
+  const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const norm=v=>v.map(x=>x/(Math.hypot(...v)||1));
+  function lookAt(pos,target){
+    const k=norm(vsub(pos,target)), i=norm(cross([0,1,0],k)), j=cross(k,i);
+    return [i[0],j[0],k[0],0,i[1],j[1],k[1],0,i[2],j[2],k[2],0,-dot(i,pos),-dot(j,pos),-dot(k,pos),1];
+  }
+  function perspective(fov,aspect,near,far) {
+    const f=1/Math.tan(fov/2), q=1/(near-far);
+    return [f/aspect,0,0,0,0,f,0,0,0,0,(near+far)*q,-1,0,0,2*near*far*q,0];
+  }
+  function ortho(w,h,near,far) {
+    return [1/w,0,0,0,0,1/h,0,0,0,0,-2/(far-near),0,0,0,-(far+near)/(far-near),1];
+  }
+  function multiply(a,b){
+    return Array.from({length:16},(_,i)=>{
+      const row=i%4, col=i-row;
+      return a[row]*b[col]+a[row+4]*b[col+1]+a[row+8]*b[col+2]+a[row+12]*b[col+3];
+    });
+  }
+  function createWebGL(targetCanvas) {
+  const gl=targetCanvas.getContext("webgl2",{antialias:true,alpha:true});
+  if(!gl)throw Error("WebGL 2 unavailable");
+  const positionShader = `
+  vec3 transformed(){
+    float c=cos(uAngle),s=sin(uAngle);
+    return vec3(c*aPoint.x-s*aPoint.z,aPoint.y,s*aPoint.x+c*aPoint.z)+uShift;
+  }`;
+  const mainV=`#version 300 es
+  layout(location=0) in vec3 aPoint;
+  layout(location=1) in vec3 aNormal;
+  uniform mat4 uView,uLight;
+  uniform vec3 uShift;
+  uniform float uAngle;
+  out vec3 vWorld,vNormal;
+  out vec4 vLight;
+  ${positionShader}
+  void main(){
+    vWorld=transformed();
+    float c=cos(uAngle),s=sin(uAngle);
+    vNormal=vec3(c*aNormal.x-s*aNormal.z,aNormal.y,s*aNormal.x+c*aNormal.z);
+    vLight=uLight*vec4(vWorld,1.0);
+    gl_Position=uView*vec4(vWorld,1.0);
+  }`;
+  const mainF=`#version 300 es
+  precision highp float;
+  in vec3 vWorld,vNormal;
+  in vec4 vLight;
+  uniform vec3 uColor,uEye,uSun,uSky;
+  uniform vec4 uProperties;
+  uniform bool uExterior;
+  uniform highp sampler2DShadow uShadow;
+  out vec4 frag;
+  float noise(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+  float smoothNoise(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(noise(i),noise(i+vec2(1,0)),f.x),mix(noise(i+vec2(0,1)),noise(i+vec2(1,1)),f.x),f.y);
+  }
+  float grid(vec2 p,vec2 w){
+    vec2 f=fract(p), edge=min(f,1.-f);
+    vec2 footprint=fwidth(p);
+    vec2 covered=smoothstep(max(w-footprint,vec2(0.)),w+footprint+vec2(.0001),edge);
+    vec2 filtered=mix(covered,1.-2.*w,smoothstep(vec2(.20),vec2(.85),footprint));
+    return min(filtered.x,filtered.y);
+  }
+  float visibility(vec3 n) {
+    vec3 uv=vLight.xyz/vLight.w*.5+.5;
+    if(any(lessThan(uv,vec3(0.)))||any(greaterThan(uv,vec3(1.))))return 1.;
+    float bias=max(.00040,.00115*(1.-dot(n,uSun)));
+    vec2 texel=1.5/vec2(textureSize(uShadow,0));
+    return .25*(texture(uShadow,vec3(uv.xy+texel,uv.z-bias))
+      +texture(uShadow,vec3(uv.xy-texel,uv.z-bias))
+      +texture(uShadow,vec3(uv.xy+vec2(texel.x,-texel.y),uv.z-bias))
+      +texture(uShadow,vec3(uv.xy+vec2(-texel.x,texel.y),uv.z-bias)));
+  }
+  void main(){
+    if(vWorld.y>uProperties.w)discard;
+    vec3 n=normalize(vNormal), p=vWorld;
+    if(!gl_FrontFacing)n=-n;
+    vec2 tl=abs(n.x)>.5?vec2(p.z,p.y):vec2(p.x,p.y);
+    vec2 xy=abs(n.y)>.6?p.xz:tl;
+    vec3 color=uColor;
+    int kind=int(uProperties.x+.5);
+    if(kind==1) color*=.975+.049*mix(smoothNoise(xy*37.),.5,smoothstep(.35,1.4,length(fwidth(xy*37.))));
+    float wood=.5;
+    if(kind==2||kind==3){
+      vec2 grain=vec2(xy.x*5.,xy.y*96.);
+      wood=mix(smoothNoise(grain+vec2(0.,1.4*smoothNoise(xy*5.))),.5,smoothstep(.35,1.2,length(fwidth(grain))));
+    }
+    if(kind==2) {
+      float row=floor(xy.y/.173);
+      vec2 tile=vec2((xy.x+noise(vec2(row,7.))*1.18)/1.18,xy.y/.173);
+      color*=.9+.15*noise(floor(tile))+.105*wood;
+      color=mix(color*.65,color,grid(tile,vec2(.004,.012)));
+    }
+    if(kind==3) color*=.905+.17*wood+.055*smoothNoise(xy*13.);
+    if(kind==4) {
+      float board=xy.y/.126;
+      color*=.94+.12*noise(vec2(floor(board),3.))+.065*smoothNoise(vec2(xy.x*4.,xy.y*68.));
+      color=mix(color*.74,color,grid(vec2(.5,board),vec2(.0,.018)));
+    }
+    if(kind==5||kind==6||kind==7){
+      vec2 tile=xy/(kind==7?vec2(.038):kind==6?vec2(.5,.333):vec2(.40));
+      color*=.91+(kind==7?.27:.10)*noise(floor(tile));
+      float joint=kind==7?.045:.009;
+      color=mix(kind==7?vec3(.46,.49,.49):color*.66,color,grid(tile,vec2(joint)));
+    }
+    if(kind==8) color*=.94+.12*mix(smoothNoise(xy*62.),.5,smoothstep(.3,1.1,length(fwidth(xy*62.))));
+    if(kind==9) color*=.96+.08*mix(smoothNoise(xy*110.),.5,smoothstep(.3,1.1,length(fwidth(xy*110.))));
+    if(kind==11) {
+      vec2 grain=xy*230.;
+      float granules=mix(smoothNoise(grain),.5,smoothstep(.3,1.4,length(fwidth(grain))));
+      color*=.79+.30*granules+.14*smoothNoise(xy*62.);
+    }
+    float diffuse=max(0.,dot(n,uSun));
+    float direct=diffuse>.012?diffuse*visibility(n):0.;
+    float enclosure=1.-.13*exp(-abs(p.y)*8.)*(1.-abs(n.y));
+    float sky=.61+.24*max(n.y,0.)+.13*max(dot(n,normalize(vec3(-.55,.45,-.65))),0.);
+    vec3 reflected=normalize(uSun+normalize(uEye-p));
+    float shine=pow(max(dot(reflected,n),0.),21.)*uProperties.z*(.085+.30*direct);
+    vec3 shade=color*(vec3(.98,1.,1.035)*sky+vec3(1.09,1.03,.94)*.39*direct)*enclosure+vec3(shine);
+    if(!uExterior){
+      float kitchen=smoothstep(4.65,5.10,p.x)*(1.-smoothstep(3.62,4.28,abs(p.z)));
+      float warmFill=kitchen*max(dot(n,normalize(vec3(-.4,1.0,.9))),0.)*.073;
+      shade+=color*vec3(1.0,.84,.64)*warmFill;
+    }
+    if(kind==10)shade=mix(shade,color,.8);
+    float fog=smoothstep(16.,43.,distance(p,uEye));
+    frag=vec4(mix(shade,uSky,fog),uProperties.y);
+  }`;
+  const shadowV=`#version 300 es
+  layout(location=0) in vec3 aPoint;
+  uniform mat4 uView;
+  uniform vec3 uShift;
+  uniform float uAngle;
+  out float vHeight;
+  ${positionShader}
+  void main(){
+    vec3 p=transformed();
+    vHeight=p.y;
+    gl_Position=uView*vec4(p,1.);
+  }`;
+  const shadowF=`#version 300 es
+  precision highp float;
+  in float vHeight;
+  uniform float uClip;
+  void main(){ if(vHeight>uClip)discard; }`;
+  function program(v,f,names){
+    const p=gl.createProgram();
+    for(const [kind,source] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+      const a=gl.createShader(kind);
+      gl.shaderSource(a,source);gl.compileShader(a);
+      if(!gl.getShaderParameter(a,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(a));
+      gl.attachShader(p,a);
+    }
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+    const u=Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(p,n)]));
+    return {p,u};
+  }
+  const mainNames=["uView","uLight","uShift","uAngle","uColor","uEye","uSun","uSky","uProperties","uShadow","uExterior"];
+  const render=program(mainV,mainF,mainNames);
+  const shadow=program(shadowV,shadowF,["uView","uShift","uAngle","uClip"]);
+  const palette=previewMaterials(materials);
+  const raw=new Map();
+  for(const object of meshes){
+    const key=object.group+"/"+object.mat;
+    if(!raw.has(key))raw.set(key,{group:object.group,mat:palette[object.mat],xyz:[]});
+    const {xyz}=raw.get(key);
+    for(const [a,...rest] of object.faces)for(let k=0;k<rest.length-1;k++){
+      const points=[a,rest[k],rest[k+1]].map(i=>object.points[i]);
+      const n=cross(vsub(points[1],points[0]),vsub(points[2],points[0]));
+      if(Math.hypot(...n)<.000000001)continue;
+      const normal=norm(n);
+      for(const p of points)xyz.push(...p,...normal);
+    }
+  }
+  const batches=[...raw.values()].map(({group,mat,xyz})=>{
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(xyz),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
+    return {group,mat,vao,count:xyz.length/6};
+  }).sort((a,b)=>b.mat.opacity-a.mat.opacity);
+  const shadowSize=2048;
+  const depth=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,depth);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,shadowSize,shadowSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const frame=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);
+  gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Shadow framebuffer unavailable");
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  function drawBatch(batch, uniforms) {
+    const door=doors.find(d=>batch.group==="door:"+d.id||batch.group==="doorCut:"+d.id);
+    gl.uniform3f(uniforms.uShift,door?.x??0,0,door?.z??0);
+    gl.uniform1f(uniforms.uAngle,door?doorPose(door):0);
+    gl.bindVertexArray(batch.vao);gl.drawArrays(gl.TRIANGLES,0,batch.count);
+  }
+  return function drawGL({width,height,view,eye,sky,sun,lightMatrix,exterior,shadowChanged}){
+    if(shadowChanged){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,shadowSize,shadowSize);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.BLEND);gl.depthMask(true);gl.useProgram(shadow.p);
+      gl.uniformMatrix4fv(shadow.u.uView,false,lightMatrix);
+      for(const batch of batches)if(batch.mat.opacity===1&&visible(batch.group)&&batch.group!=="ground"){
+        gl.uniform1f(shadow.u.uClip,clip(batch.group));drawBatch(batch,shadow.u);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    }
+    gl.viewport(0,0,width,height);gl.clearColor(...sky,exterior?0:1);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(render.p);
+    gl.uniformMatrix4fv(render.u.uView,false,view);
+    gl.uniformMatrix4fv(render.u.uLight,false,lightMatrix);
+    gl.uniform3fv(render.u.uEye,eye);gl.uniform3fv(render.u.uSun,sun);gl.uniform3fv(render.u.uSky,sky);
+    gl.uniform1i(render.u.uExterior,exterior?1:0);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(render.u.uShadow,0);
+    let blend=false;
+    for(const batch of batches){
+      if(!visible(batch.group))continue;
+      const {color,kind,opacity,gloss}=batch.mat;
+      if(opacity<1&&!blend){gl.enable(gl.BLEND);gl.depthMask(false);blend=true;}
+      gl.uniform3fv(render.u.uColor,color);
+      gl.uniform4f(render.u.uProperties,kind,opacity,gloss,clip(batch.group));drawBatch(batch,render.u);
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  };
+  }
+  let mode="orbit", changed=true, shadowChanged=true;
+  let season=solarNoon[0];
+  const interiorSun=norm([-2.23,11,8.9]);
+  const angles={orbit:{az:Math.PI/2,el:Math.PI/2-.0001,dist:13.0},outside:{az:1.035,el:.29,dist:16.6}};
+  let {az,el,dist}=angles.orbit;
+  const walk={...spots.find(s=>s.id==="terasa")};
+  for(const door of doors){
+    door.open=!door.furniture;
+    door.at=door.closed+(door.open?door.angle:0);
+  }
+  const key=new Set(), doorBtn=document.querySelector("#door"), mapBox=document.querySelector("#map");
+  const mirrorBtn=document.querySelector("#bath-mirror"), mirrorDoor=doors.find(d=>d.id==="zrkadlo");
+  const benchBtn=document.querySelector("#bench-storage");
+  const atticBtn=document.querySelector("#attic");
+  const atticViewBtn=document.querySelector("#attic-view"), wardrobeBtn=document.querySelector("#wardrobe");
+  const {atticObstacle}=scene;
+  const atticLook={...scene.atticView};
+  const roomSpot=spots.find(s=>s.id==="izba");
+  let atticOpen=true;
+  let wardrobeState="closed";
+  let benchLidState="closed";
+  function updateRoomControls(){
+    const inRoom=mode==="walk"&&walk.x<2.585&&walk.z<-.385&&walk.z>-4.425;
+    const roomVisible=inRoom||mode==="orbit";
+    atticBtn.hidden=!roomVisible;
+    atticViewBtn.hidden=mode!=="attic"&&(!roomVisible||!atticOpen);
+    atticViewBtn.textContent=mode==="attic"?"Späť do izby":"Hore do úložného priestoru";
+    wardrobeBtn.hidden=!roomVisible;
+    mirrorBtn.hidden=mode!=="walk"||walk.x<=2.715||walk.x>=4.315||walk.z>=-1.825||walk.z<=-4.425;
+    benchBtn.hidden=mode!=="walk"||walk.x<6.35||walk.z< -2.95;
+  }
+  benchBtn.addEventListener("click",()=>{
+    const opens=benchLidState==="closed";
+    benchLidState=opens?"open":"closed";
+    benchBtn.textContent=opens?"Zavrieť rohový box":"Otvoriť rohový box";
+    benchBtn.setAttribute("aria-expanded",String(opens));
+    changed=shadowChanged=true;
+    canvas.focus({preventScroll:true});
+  });
+  mirrorBtn.addEventListener("click",()=>{
+    mirrorDoor.open=!mirrorDoor.open;
+    mirrorBtn.textContent=mirrorDoor.open?"Zavrieť zrkadlovú skrinku":"Otvoriť zrkadlovú skrinku";
+    mirrorBtn.setAttribute("aria-expanded",String(mirrorDoor.open));
+    changed=shadowChanged=true;
+    canvas.focus({preventScroll:true});
+  });
+  atticBtn.addEventListener("click",()=>{
+    atticOpen=!atticOpen;
+    atticBtn.textContent=atticOpen?"Zložiť schody":"Rozložiť schody";
+    updateRoomControls();
+    changed=shadowChanged=true;
+    canvas.focus({preventScroll:true});
+  });
+  atticViewBtn.addEventListener("click",()=>{
+    if(mode==="attic")setMode("walk",roomSpot);
+    else if(atticOpen)setMode("attic");
+  });
+  wardrobeBtn.addEventListener("click",()=>{
+    wardrobeState={closed:"left",left:"right",right:"closed"}[wardrobeState];
+    wardrobeBtn.textContent={closed:"Odkryť časť pri okne",left:"Odkryť časť pri dverách",right:"Zavrieť skriňu"}[wardrobeState];
+    changed=shadowChanged=true;
+    canvas.focus({preventScroll:true});
+  });
+  const map=document.querySelector("#minimap"), paint=map.getContext("2d"), help=document.querySelector("#help");
+  const roomPanel=document.querySelector("#rooms"), facadePanel=document.querySelector("#facades");
+  const sunPanel=document.querySelector("#sun-panel"), sunSelect=document.querySelector("#sun-season");
+  for(const entry of solarNoon){
+    const choice=document.createElement("option");
+    choice.value=entry.id;
+    choice.textContent=entry.label+" · "+Math.round(entry.elevation)+"°";
+    sunSelect.append(choice);
+  }
+  sunSelect.value=season.id;
+  sunSelect.addEventListener("change",()=>{
+    season=solarNoon.find(entry=>entry.id===sunSelect.value)??solarNoon[0];
+    changed=shadowChanged=true;
+  });
+  const facadeButtons=[];
+  const spotButtons=new Map();
+  const hints={
+    orbit:"Potiahnutím otočíš pohľad · kolieskom priblížiš",
+    attic:"Úložný priestor · potiahni pre rozhľad",
+    outside:"Potiahnutím otočíš pohľad · kolieskom priblížiš",
+    walk:matchMedia("(pointer:coarse)").matches?"Potiahni pre rozhľad · šípky na obrazovke ovládajú chôdzu":"W A S D / šípky · potiahni myšou pre rozhľad · E ovláda dvere"
+  };
+  for(const spot of spots){
+    const btn=document.createElement("button"), n=document.createElement("span"), a=document.createElement("span");
+    n.textContent=spot.name;a.textContent=spot.area+" m²";btn.append(n,a);
+    btn.addEventListener("click",()=>setMode("walk",spot));
+    document.querySelector(".spots").append(btn);
+    spotButtons.set(spot.id,btn);
+  }
+  for(const [name,yaw,elevation] of [["Terasa a schody",1.035],["Južný štít",-.45],["Zadná fasáda",-2.12],["Sever a garáž",2.25],["Strecha a panely",1.21,1.25]]){
+    const btn=document.createElement("button");
+    btn.textContent=name;
+    facadeButtons.push([btn,yaw]);
+    btn.addEventListener("click",()=>{
+      az=yaw;el=elevation??angles.outside.el;dist=angles.outside.dist;changed=true;
+      for(const [control,value] of facadeButtons)control.setAttribute("aria-current",value===yaw);
+      canvas.focus({preventScroll:true});
+    });
+    facadePanel.querySelector(".spots").append(btn);
+  }
+  const startsOnTerrace=spots.find(s=>s.id==="terasa");
+  function setMode(next,spot,focus=true){
+    mode=next;
+    if(mode==="walk"&&spot)Object.assign(walk,spot);
+    if(mode==="attic")Object.assign(atticLook,scene.atticView);
+    else if(mode!=="walk")({az,el,dist}=angles[mode]);
+    document.body.dataset.mode=mode;
+    for(const btn of document.querySelectorAll(".modes button"))btn.setAttribute("aria-pressed",btn.dataset.mode===mode);
+    help.textContent=hints[mode];
+    mapBox.hidden=mode!=="walk";
+    roomPanel.hidden=mode==="outside"||mode==="attic";
+    if(mode!=="walk")for(const btn of spotButtons.values())btn.removeAttribute("aria-current");
+    facadePanel.hidden=mode!=="outside";
+    sunPanel.hidden=mode!=="outside";
+    for(const [btn,yaw] of facadeButtons)btn.setAttribute("aria-current",mode==="outside"&&yaw===az);
+    key.clear();
+    changed=shadowChanged=true;
+    doorBtn.hidden=true;
+    updateRoomControls();
+    if(focus)canvas.focus({preventScroll:true});
+  }
+  for(const btn of document.querySelectorAll(".modes button"))btn.addEventListener("click",()=>setMode(btn.dataset.mode));
+  document.querySelector("#reset").addEventListener("click",()=>setMode(mode,startsOnTerrace));
+  setMode("orbit",undefined,false);
+
+  function clip(group) {
+    if(mode!=="orbit")return 99;
+    if(group==="walls")return .72;
+    if(group==="partitions"||group==="bathwall")return 1.06;
+    if(group.startsWith("door:"))return 1.05;
+    return 99;
+  }
+  function visible(group) {
+    if(group.startsWith("wardrobe:"))return group==="wardrobe:"+wardrobeState;
+    if(group.startsWith("benchLid:"))return group==="benchLid:"+benchLidState;
+    if(group==="atticOpen")return mode!=="outside"&&atticOpen;
+    if(group==="atticClosed")return mode!=="outside"&&!atticOpen;
+    if(group==="cutCaps"||group.startsWith("doorCut:"))return mode==="orbit";
+    if(mode!=="orbit")return true;
+    return !["roof","outside","ground","facade","openings","pergola","solarRoof","solarWall"].includes(group);
+  }
+  const doorPose=door=>mode==="outside"?door.closed:door.at;
+  let useSoftware=false, render3D;
+  function switchToSoftware(){
+    const next=canvas.cloneNode(false);
+    canvas.replaceWith(next);
+    canvas=next;
+    render3D=createSoftwareRenderer(canvas,scene,{visible,clip,doorPose});
+    useSoftware=true;
+  }
+  try {
+    render3D=createWebGL(canvas);
+  } catch(error) {
+    console.info("3D rendering through Canvas",error.message);
+    switchToSoftware();
+  }
+  canvas.dataset.renderer=useSoftware?"canvas":"webgl";
+  function renderScene(moving){
+    const width=canvas.width,height=canvas.height,aspect=width/height;
+    const orbitTarget=mode==="orbit"?[layout.length/2,.30,(layout.stair[2]-layout.width)/2]:[4.38,1.10,-.63];
+    let eye,target,project;
+    if(mode==="walk"||mode==="attic"){
+      const look=mode==="attic"?atticLook:walk;
+      eye=[look.x,look.y??(look.z>0?1.59:1.638),look.z];
+      target=[eye[0]+Math.cos(look.yaw)*Math.cos(look.pitch),eye[1]+Math.sin(look.pitch),eye[2]+Math.sin(look.yaw)*Math.cos(look.pitch)];
+      project=perspective((aspect<1?79:66)*rad,aspect,.025,65);
+    }else{
+      const range=dist*Math.max(1,.9/aspect);
+      eye=[orbitTarget[0]+Math.cos(az)*Math.cos(el)*range,orbitTarget[1]+Math.sin(el)*range,orbitTarget[2]+Math.sin(az)*Math.cos(el)*range];
+      target=orbitTarget;
+      const scale=Math.max(4.97,4.90/aspect)*dist/angles.orbit.dist;
+      project=mode==="orbit"?ortho(scale*aspect,scale,.08,90):perspective(43*rad,aspect,.08,90);
+    }
+    const view = multiply(project,lookAt(eye,target));
+    const sky=mode==="orbit"?[.884,.912,.889]:[.869,.916,.942];
+    const exterior=mode==="outside", sun=exterior?season.direction:interiorSun;
+    const lightTarget=exterior?[.6,.20,-2.3]:[4.38,0,-2.3];
+    const lightEye=lightTarget.map((v,i)=>v+sun[i]*(exterior?31:14.3));
+    const lightMatrix=multiply(exterior?ortho(11.2,11.2,.2,67):ortho(7.2,7.2,.2,27),lookAt(lightEye,lightTarget));
+    render3D({width,height,view,eye,sky,sun,lightMatrix,exterior,shadowChanged,pixelWorld:2/(height*project[5]),moving});
+    shadowChanged=false;
+  }
+  function canWalk(x,z) {
+    const radius=.126;
+    const indoor=x>.32&&x<8.44&&z<=0&&z> -4.485;
+    const terrace=x>.25&&x<5.54&&z<=.898&&z>-.001;
+    if(!indoor&&!terrace)return false;
+    const overlaps=([lx,hx,lz,hz])=>{
+      const dx=x-clamp(x,lx,hx),dz=z-clamp(z,lz,hz);
+      return dx*dx+dz*dz<radius*radius;
+    };
+    if(barriers.some(overlaps)||(atticOpen&&overlaps(atticObstacle)))return false;
+    for(const d of doors){
+      if(d.furniture)continue;
+      const dx=x-d.x,dz=z-d.z,c=Math.cos(d.at),s=Math.sin(d.at),u=dx*c+dz*s,v=-dx*s+dz*c;
+      if(u>-.06&&u<d.width+.07&&Math.abs(v)<radius+.024)return false;
+    }
+    return true;
+  }
+  function nearestDoor(){
+    let found=null, best=1.35;
+    for(const d of doors){
+      if(d.furniture)continue;
+      const x=d.x+.5*d.width*Math.cos(d.closed), z=d.z+.5*d.width*Math.sin(d.closed);
+      const distance=Math.hypot(walk.x-x,walk.z-z);
+      if(distance<best){found=d;best=distance;}
+    }
+    return found;
+  }
+  function toggleDoor(){
+    if(mode!=="walk")return;
+    const near=nearestDoor();
+    if(near){
+      const dx=walk.x-near.x,dz=walk.z-near.z;
+      if(Math.hypot(dx,dz)<.26)return;
+      near.open=!near.open;
+      changed=true;
+    }
+  }
+  doorBtn.addEventListener("click",()=>{toggleDoor();canvas.focus({preventScroll:true});});
+  function drawMap(){
+    updateRoomControls();
+    const w=map.width,h=map.height;
+    paint.clearRect(0,0,w,h);
+    const tx=x=>18+x*26.8, tz=z=>158-z*29.4;
+    const rect=(x,z,x2,z2,c)=>{paint.fillStyle=c;paint.fillRect(tx(x),tz(z),tx(x2)-tx(x),tz(z2)-tz(z));};
+    rect(.155,-1.045,5.655,0,"#cab290");
+    rect(0,0,8.76,4.81,"#606c5f");
+    rect(.385,.385,8.375,4.425,"#e3d4bb");
+    rect(2.715,1.825,4.44,4.425,"#cbd7d3");
+    rect(2.585,.385,2.715,4.425,"#606c5f");
+    rect(2.715,1.695,4.58,1.825,"#606c5f");
+    rect(4.315,1.825,4.58,4.425,"#606c5f");
+    rect(2.585,.735,2.715,1.635,"#e3d4bb");
+    rect(2.765,1.695,3.465,1.825,"#e3d4bb");
+    rect(3.575,0,4.655,.385,"#e3d4bb");
+    paint.fillStyle="#284e40";paint.beginPath();
+    paint.arc(tx(walk.x),tz(-walk.z),7.6,0,Math.PI*2);paint.fill();
+    const x=tx(walk.x),z=tz(-walk.z);
+    paint.beginPath();paint.moveTo(x+Math.cos(walk.yaw)*21,z+Math.sin(walk.yaw)*21);
+    for(const s of [-1,1])paint.lineTo(x+Math.cos(walk.yaw+s*.55)*6,z+Math.sin(walk.yaw+s*.55)*6);
+    paint.closePath();paint.fill();
+    const inRoom=walk.z>0?"terasa":walk.x<2.585?"izba":walk.x<4.58?(walk.z< -1.695?"kupelna":"zadverie"):"kuchyna";
+    for(const [id,btn] of spotButtons)btn.setAttribute("aria-current",id===inRoom);
+    const near=nearestDoor();doorBtn.hidden=!near;
+    if(near)doorBtn.textContent=near.open?"Zavrieť dvere":"Otvoriť dvere";
+  }
+  function step(dt) {
+    if(mode!=="walk")return;
+    const f=Number(key.has("KeyW")||key.has("ArrowUp"))-Number(key.has("KeyS")||key.has("ArrowDown"));
+    const l=Number(key.has("KeyD"))-Number(key.has("KeyA"));
+    const turn=Number(key.has("ArrowRight"))-Number(key.has("ArrowLeft"));
+    if(turn){walk.yaw+=turn*dt*1.62;changed=true;}
+    if(f||l){
+      const pace=dt*(key.has("ShiftLeft")?2.52:1.63)/Math.hypot(f,l);
+      const dx=(Math.cos(walk.yaw)*f-Math.sin(walk.yaw)*l)*pace;
+      const dz=(Math.sin(walk.yaw)*f+Math.cos(walk.yaw)*l)*pace;
+      if(canWalk(walk.x+dx,walk.z))walk.x+=dx;
+      if(canWalk(walk.x,walk.z+dz))walk.z+=dz;
+      changed=true;
+    }
+    for(const d of doors){
+      const target=d.closed+(d.open?d.angle:0), gap=target-d.at;
+      if(Math.abs(gap)>.0007){
+        d.at+=Math.abs(gap)<.014?gap:gap*Math.min(1,dt*13);
+        shadowChanged=changed=true;
+      }
+    }
+  }
+  const quality=document.querySelector("#quality");
+  quality.addEventListener("change",()=>{changed=true;});
+  const activeKeys=["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"];
+  let before=performance.now(), wheelUntil=0;
+  let adaptiveScale=useSoftware?1:1.15, motionFrames=0, motionTime=0, lastRenderCost=0, wasMoving=false;
+  function refresh(time){
+    const width=canvas.clientWidth,height=canvas.clientHeight;
+    const elapsed=Math.max(0,time-before);
+    const moving=drag!==null||activeKeys.some(code=>key.has(code))||time<wheelUntil||doors.some(d=>Math.abs(d.closed+(d.open?d.angle:0)-d.at)>.001);
+    const profile=quality.value;
+    if(moving&&wasMoving&&profile==="auto"&&lastRenderCost>0){
+      motionFrames++;
+      motionTime+=useSoftware?lastRenderCost:elapsed;
+      if(motionFrames===5){
+        const average=motionTime/motionFrames;
+        const target=useSoftware?32:19;
+        const ratio=average>target*1.29?.88:average<target*.87?1.08:1;
+        adaptiveScale=clamp(adaptiveScale*ratio,useSoftware?.54:.72,useSoftware?1.18:1.55);
+        motionFrames=motionTime=0;
+      }
+    }else if(!moving){motionFrames=motionTime=0;}
+    const density=window.devicePixelRatio||1;
+    const scaleLimit=profile==="smooth"?(moving?Math.min(.84,adaptiveScale*.90):1.13)
+      : moving&&profile==="auto"?adaptiveScale:useSoftware?1.30:1.45;
+    const budget=useSoftware&&moving&&profile!=="detail"?1550000:4100000;
+    const scale=Math.min(density*scaleLimit,2880/width,1800/height,Math.sqrt(budget/(width*height)));
+    const w=Math.round(width*scale),h=Math.round(height*scale);
+    if(w>0&&h>0&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;changed=true;}
+    let remaining=Math.min(elapsed/1000,.15);
+    while(remaining>.0001){
+      const dt=Math.min(remaining,.033);
+      step(dt);
+      remaining-=dt;
+    }
+    before=time;
+    lastRenderCost=0;
+    if(useSoftware&&moving!==wasMoving)changed=true;
+    wasMoving=moving;
+    if(changed){
+      const start=performance.now();
+      renderScene(moving);
+      if(mode==="walk")drawMap();
+      lastRenderCost=performance.now()-start;
+      changed=false;
+    }
+    requestAnimationFrame(refresh);
+  }
+  let drag=null;
+  canvas.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.style.cursor="grabbing";
+  });
+  canvas.addEventListener("pointermove",e=>{
+    if(drag?.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(mode==="walk"||mode==="attic"){
+      const look=mode==="attic"?atticLook:walk;
+      look.yaw+=dx*.0045;look.pitch=clamp(look.pitch-dy*.0045,-1.27,1.27);
+    }else{
+      az-=dx*.008;el=clamp(el+dy*.007,mode==="orbit"?.13:.03,Math.PI/2-.0001);
+      if(mode==="outside")for(const [btn] of facadeButtons)btn.removeAttribute("aria-current");
+    }
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};changed=true;
+  });
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{drag=null;canvas.style.cursor="grab";});
+  canvas.style.cursor="grab";
+  canvas.addEventListener("wheel",e=>{
+    if(mode==="walk"||mode==="attic")return;
+    e.preventDefault();dist=clamp(dist*Math.exp(e.deltaY*.001),6.3,29);wheelUntil=performance.now()+140;changed=true;
+  },{passive:false});
+  const navKeys=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","KeyE"]);
+  document.addEventListener("keydown",e=>{
+    if(mode!=="walk"||!navKeys.has(e.code)||e.altKey||e.ctrlKey||e.metaKey)return;
+    e.preventDefault();
+    if(e.code==="KeyE"&&!e.repeat)toggleDoor();
+    key.add(e.code);
+  });
+  document.addEventListener("keyup",e=>key.delete(e.code));
+  window.addEventListener("blur",()=>key.clear());
+  for(const b of document.querySelectorAll(".touch button")){
+    b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);key.add(b.dataset.key);});
+    for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,()=>key.delete(b.dataset.key));
+  }
+  requestAnimationFrame(refresh);
+})();
+
+  } catch(error) {
+    showError();
+    console.error(error);
+  }
+})();
+</script>
+</body>
+</html>
